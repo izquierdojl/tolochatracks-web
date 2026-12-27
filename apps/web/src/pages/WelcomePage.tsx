@@ -32,6 +32,11 @@ export function WelcomePage() {
           </li>
         ))}
       </ul>
+      <p className="mt-6">
+        <a href="/api/v1/docs" className="text-brand underline">
+          Documentación de la API
+        </a>
+      </p>
     </>
   );
 }

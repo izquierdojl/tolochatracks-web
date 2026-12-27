@@ -2,13 +2,15 @@ import { useQuery } from "@tanstack/react-query";
 
 const TIMEOUT_MS = 8000;
 
-/** TanStack Query trata `undefined` como error: hay que devolver algún valor. */
-async function fetchHealth(): Promise<true> {
+/** La versión instalada. TanStack Query trata `undefined` como error. */
+async function fetchHealth(): Promise<string> {
   const res = await fetch("/api/v1/health", { signal: AbortSignal.timeout(TIMEOUT_MS) });
-  const body = (await res.json().catch(() => undefined)) as { status?: unknown } | undefined;
+  const body = (await res.json().catch(() => undefined)) as
+    | { status?: unknown; version?: unknown }
+    | undefined;
   if (body?.status === "degraded") throw new ServiceError("degraded");
   if (!res.ok || body?.status !== "ok") throw new ServiceError("unreachable");
-  return true;
+  return typeof body.version === "string" ? body.version : "";
 }
 
 export class ServiceError extends Error {

@@ -130,7 +130,13 @@ La versión que añade la edición de rutas suma tres columnas a la tabla `rutas
 
 ### Panel de estadísticas
 
-La versión que añade el panel de estadísticas no tiene migraciones ni variables nuevas: basta con actualizar la imagen. Las cifras salen de lo que ya estaba guardado de cada ruta. Para volver a la versión anterior no hay que revertir nada en la base de datos.
+La versión que añade el panel de estadísticas no tiene migraciones ni variables nuevas: basta con actualizar la imagen. Las cifras salen de lo que ya estaba guardado de cada ruta. Esa versión no añadió nada que revertir en la base de datos.
+
+### Configuración y tarjetas
+
+La versión que añade las tarjetas, la página de «Configuración» y el avatar aplica dos migraciones: una suma a la tabla `cuentas` la columna con la vista por defecto del historial y otra crea la tabla `avatares`. No tiene variables nuevas ni cambia los datos que había. Haz antes una copia de seguridad.
+
+Los avatares se guardan en la base de datos, así que la copia de seguridad los incluye. Si usas Nginx no hay que cambiar nada: un avatar no supera 128 KiB.
 
 ## Papelera
 
@@ -199,12 +205,14 @@ docker compose up -d --wait
 
 4. Levanta los servicios con `docker compose up -d --wait`.
 
-**Para volver a la versión anterior al panel de estadísticas** no hay que revertir nada: salta el paso 2 y arranca la imagen anterior.
+**Para volver a la versión anterior a la configuración y las tarjetas** hay que ejecutar el comando de reversión dos veces. **Se pierden los avatares y las vistas por defecto elegidas**.
 
-**Para volver a la versión anterior a la edición y la papelera** hay que ejecutar el comando de reversión cinco veces. **Se pierden las etiquetas, las notas y la marca de actividad corregida**, y **las rutas que estén en la papelera vuelven al historial**: si no las quieres recuperar, vacía antes la papelera de cada cuenta. Los nombres y las actividades que se hayan cambiado se conservan.
+**Para volver a la versión anterior al panel de estadísticas** hay que ejecutarlo dos veces, las mismas que antes: el panel no añadió migraciones.
 
-**Para volver a la versión anterior al historial** hay que ejecutarlo seis veces: las cinco anteriores y una más. Se pierden además las miniaturas.
+**Para volver a la versión anterior a la edición y la papelera** hay que ejecutarlo siete veces: las dos anteriores y cinco más. **Se pierden además las etiquetas, las notas y la marca de actividad corregida**, y **las rutas que estén en la papelera vuelven al historial**: si no las quieres recuperar, vacía antes la papelera de cada cuenta. Los nombres y las actividades que se hayan cambiado se conservan.
 
-**Para volver a la versión anterior a la importación de rutas** hay que ejecutarlo nueve veces: las seis anteriores y una por cada una de las tres tablas. **Se borran todas las rutas importadas**, con sus puntos y archivos originales; las cuentas se conservan.
+**Para volver a la versión anterior al historial** hay que ejecutarlo ocho veces: las siete anteriores y una más. Se pierden además las miniaturas.
 
-**Para volver a la 0.1.0** hay que ejecutarlo once veces: las nueve anteriores y las dos de las cuentas. **Se borran además todas las cuentas y sesiones**. En los dos casos, haz antes la copia de seguridad.
+**Para volver a la versión anterior a la importación de rutas** hay que ejecutarlo once veces: las ocho anteriores y una por cada una de las tres tablas. **Se borran todas las rutas importadas**, con sus puntos y archivos originales; las cuentas se conservan.
+
+**Para volver a la 0.1.0** hay que ejecutarlo trece veces: las once anteriores y las dos de las cuentas. **Se borran además todas las cuentas y sesiones**. En los dos casos, haz antes la copia de seguridad.

@@ -8,6 +8,7 @@ import { createServer } from "node:net";
 import { networkInterfaces, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import assert from "node:assert/strict";
+import { jpeg } from "../apps/api/test/fixtures/jpeg.ts";
 import { gpx } from "../apps/api/test/fixtures/tracks.ts";
 
 const root = resolve(import.meta.dirname, "..");
@@ -295,6 +296,26 @@ async function main() {
   assert.equal(figures.ruta.nombre, "Peñarroya ⛰️");
   assert.equal(figures.ruta.notas, "Ficticia");
 
+  step("Avatar y vista por defecto");
+  const avatar = jpeg();
+  const uploaded = await send(first.url, passwords.chosen, "/cuenta/avatar", {
+    method: "PUT",
+    headers: { "Content-Type": "image/jpeg" },
+    body: new Uint8Array(avatar),
+  });
+  assert.equal(uploaded.status, 200);
+  assert.equal((await write("PATCH", "/cuenta", { vistaRutas: "tarjetas" })).status, 200);
+  const personal = async (url: string) => {
+    const session = await send(url, passwords.chosen, "/sesion");
+    const { cuenta } = (await session.json()) as { cuenta: { vistaRutas: string; avatarEn: string } };
+    const image = await send(url, passwords.chosen, "/cuenta/avatar");
+    assert.equal(image.status, 200);
+    assert.ok(Buffer.from(await image.arrayBuffer()).equals(avatar), "El avatar no es el guardado");
+    return { vistaRutas: cuenta.vistaRutas, avatarEn: cuenta.avatarEn };
+  };
+  const chosenSettings = await personal(first.url);
+  assert.equal(chosenSettings.vistaRutas, "tarjetas");
+
   step("Copia y restauración");
   must("sh", ["-euc", documented("copia")], first.env);
   const second = await project("dos", values);
@@ -304,6 +325,7 @@ async function main() {
   assert.equal((await fetch(`${second.url}/api/v1/health`)).status, 200);
   assert.deepEqual(await statistics(second.url), figures);
   assert.equal(storedFiles(second.env), files);
+  assert.deepEqual(await personal(second.url), chosenSettings);
 
   step("Parada con una petición en curso");
   const container = compose(first.env, "ps", "-q", "app");

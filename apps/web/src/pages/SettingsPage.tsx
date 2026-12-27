@@ -1,8 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { api, fieldErrors } from "../api/client.ts";
-import { type Account, SESSION_KEY, useSession } from "../auth/session.ts";
+import { ACCOUNT_SCOPE, type Account, SESSION_KEY, useSession } from "../auth/session.ts";
 import { PasswordForm } from "../components/PasswordForm.tsx";
+import { AboutSection } from "../components/settings/AboutSection.tsx";
+import { AvatarSettings } from "../components/settings/AvatarSettings.tsx";
+import { ViewSettings } from "../components/settings/ViewSettings.tsx";
 import { Field, FormError, LoadError, SubmitButton } from "../components/ui.tsx";
 
 function ProfileForm({ account }: { account: Account }) {
@@ -15,6 +18,9 @@ function ProfileForm({ account }: { account: Account }) {
     staleTime: Infinity,
   });
   const save = useMutation({
+    scope: ACCOUNT_SCOPE,
+    // Sin conexión se intenta igual, para que se vea el error en vez de quedar en espera.
+    networkMode: "always",
     mutationFn: () =>
       api<{ cuenta: Account }>("/cuenta", {
         method: "PATCH",
@@ -70,16 +76,23 @@ function ProfileForm({ account }: { account: Account }) {
   );
 }
 
-export function AccountPage() {
+export function SettingsPage() {
   const { data: account } = useSession();
   if (!account) return null;
+  const title = "mt-8 mb-3 text-lg font-semibold";
   return (
     <>
-      <h1 className="text-2xl font-bold">Mi cuenta</h1>
-      <h2 className="mt-6 mb-3 text-lg font-semibold">Mis datos</h2>
-      <ProfileForm account={account} />
-      <h2 className="mt-8 mb-3 text-lg font-semibold">Contraseña</h2>
+      <h1 className="text-2xl font-bold">Configuración</h1>
+      <h2 className="mt-6 mb-3 text-lg font-semibold">Perfil</h2>
+      <AvatarSettings account={account} />
+      <div className="mt-6">
+        <ProfileForm account={account} />
+      </div>
+      <h2 className={title}>Rutas</h2>
+      <ViewSettings account={account} />
+      <h2 className={title}>Contraseña</h2>
       <PasswordForm account={account} />
+      <AboutSection />
     </>
   );
 }

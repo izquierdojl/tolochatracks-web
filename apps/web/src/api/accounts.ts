@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { Account } from "../auth/session.ts";
+import type { AccountData } from "../auth/session.ts";
 import { api } from "./client.ts";
 
-export interface ListedAccount extends Account {
+export interface ListedAccount extends AccountData {
   activa: boolean;
   creadaEn: string;
   ultimoAccesoEn: string | null;

@@ -4,6 +4,7 @@ import { type Identity, newSessionId } from "../auth/sessions.ts";
 import type { Database } from "../db/database.ts";
 import { retryDeadlock } from "../db/deadlock.ts";
 import { AppError } from "../errors.ts";
+import type { RouteView } from "../db/schema.ts";
 import type { Account } from "./model.ts";
 import { hashPassword, normalizePassword, verifyPassword } from "./password.ts";
 import { passwordProblem } from "./password-rules.ts";
@@ -72,11 +73,16 @@ export async function changePassword(
 export async function updateProfile(
   db: Database,
   account: Account,
-  changes: { nombre?: string | undefined; zonaHoraria?: string | undefined },
+  changes: {
+    nombre?: string | undefined;
+    zonaHoraria?: string | undefined;
+    vistaRutas?: RouteView | undefined;
+  },
 ): Promise<Account> {
   const values = {
     ...(changes.nombre === undefined ? {} : { nombre: changes.nombre }),
     ...(changes.zonaHoraria === undefined ? {} : { zona_horaria: changes.zonaHoraria }),
+    ...(changes.vistaRutas === undefined ? {} : { vista_rutas: changes.vistaRutas }),
   };
   if (Object.keys(values).length) {
     await db.updateTable("cuentas").set(values).where("id", "=", account.id).execute();

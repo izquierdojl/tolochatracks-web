@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { useSession } from "../auth/session.ts";
+import { type RouteView, useSession } from "../auth/session.ts";
 import { CalendarView } from "../components/tracks/CalendarView.tsx";
-import { RouteList } from "../components/tracks/RouteList.tsx";
+import { RouteList, type RouteLayout } from "../components/tracks/RouteList.tsx";
 import { SearchField } from "../components/tracks/SearchField.tsx";
 import { SelectionBar } from "../components/tracks/SelectionBar.tsx";
 import { TagFilter } from "../components/tracks/TagFilter.tsx";
@@ -30,6 +30,7 @@ import {
 } from "../tracks/filters.ts";
 import { type CountedTag, useRouteList, useTags } from "../tracks/queries.ts";
 import { present, routeCount, selectAll, type Selection, toggle } from "../tracks/selection.ts";
+import { historyView } from "../tracks/views.ts";
 
 type Change = (changes: Record<string, string | string[] | undefined>) => void;
 
@@ -154,12 +155,15 @@ function FilterBar({
 
 const NOTHING: Selection = { ids: [], limited: false };
 
+/** La lista y las tarjetas: solo cambia cómo se dibujan las rutas. */
 function ListView({
+  layout,
   filters,
   timeZone,
   onClear,
   onTrashed,
 }: {
+  layout: RouteLayout;
   filters: Filters;
   timeZone: string;
   onClear: () => void;
@@ -245,6 +249,7 @@ function ListView({
           query={query}
           timeZone={timeZone}
           grouped
+          layout={layout}
           picker={
             selection
               ? { ids: chosen, toggle: (id) => choose(toggle(chosen, id)) }
@@ -268,7 +273,7 @@ function ListView({
   );
 }
 
-function History({ timeZone }: { timeZone: string }) {
+function History({ timeZone, preferred }: { timeZone: string; preferred: RouteView }) {
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -284,10 +289,11 @@ function History({ timeZone }: { timeZone: string }) {
 
   const asked = readFilters(params);
   const filters = tags.data ? knownTags(asked, tags.data) : asked;
-  const yearly = params.get("vista") === "anual";
-  const calendar = yearly || params.get("vista") === "calendario";
+  const shown = historyView(params.get("vista"), preferred);
+  const yearly = shown === "anual";
+  const calendar = yearly || shown === "calendario";
   const change: Change = (changes) => setParams(withParams(params, changes), { replace: true });
-  const view = (name: string | undefined) => `?${withParams(params, { vista: name })}`;
+  const view = (name: string) => `?${withParams(params, { vista: name })}`;
   // Hasta saber qué etiquetas existen no se sabe qué filtrar.
   const waiting = asked.tags.length > 0 && tags.isPending;
 
@@ -305,11 +311,18 @@ function History({ timeZone }: { timeZone: string }) {
         </nav>
         <nav aria-label="Vista" className="flex rounded-lg border border-line-strong p-0.5">
           <Link
-            to={view(undefined)}
+            to={view("lista")}
             className={viewTab}
-            aria-current={calendar ? undefined : "page"}
+            aria-current={shown === "lista" ? "page" : undefined}
           >
             Lista
+          </Link>
+          <Link
+            to={view("tarjetas")}
+            className={viewTab}
+            aria-current={shown === "tarjetas" ? "page" : undefined}
+          >
+            Tarjetas
           </Link>
           {/* Desde el año se queda en el año: al mes se pasa con el enlace «Mes». */}
           <Link
@@ -337,6 +350,7 @@ function History({ timeZone }: { timeZone: string }) {
         <CalendarView filters={commonFilters(filters)} timeZone={timeZone} />
       ) : (
         <ListView
+          layout={shown === "tarjetas" ? "tarjetas" : "lista"}
           filters={filters}
           timeZone={timeZone}
           onTrashed={setTrashed}
@@ -357,5 +371,7 @@ function History({ timeZone }: { timeZone: string }) {
 
 export function TracksPage() {
   const { data: account } = useSession();
-  return account ? <History timeZone={account.zonaHoraria} /> : null;
+  return account ? (
+    <History timeZone={account.zonaHoraria} preferred={account.vistaRutas} />
+  ) : null;
 }

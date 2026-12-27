@@ -1,7 +1,7 @@
 import type { Selectable } from "kysely";
 import { z } from "zod";
-import type { AccountsTable, Role } from "../db/schema.ts";
-import { ROLES } from "./fields.ts";
+import type { AccountsTable, Role, RouteView } from "../db/schema.ts";
+import { ROLES, ROUTE_VIEWS } from "./fields.ts";
 
 export interface Account {
   id: number;
@@ -15,6 +15,7 @@ export interface Account {
   timeZone: string;
   createdAt: Date;
   lastAccessAt: Date | null;
+  routeView: RouteView;
 }
 
 /** Único lugar donde los 0 y 1 de MariaDB pasan a ser booleanos. */
@@ -31,11 +32,12 @@ export function toAccount(row: Selectable<AccountsTable>): Account {
     timeZone: row.zona_horaria,
     createdAt: row.creada_en,
     lastAccessAt: row.ultimo_acceso_en,
+    routeView: row.vista_rutas,
   };
 }
 
-/** Lo que una persona ve de su propia cuenta. */
-export const ownAccountSchema = z.object({
+/** Lo común a la cuenta propia y a la listada. Lo personal va solo en la propia. */
+const accountSchema = z.object({
   id: z.number().int(),
   correo: z.string(),
   nombre: z.string(),
@@ -44,8 +46,14 @@ export const ownAccountSchema = z.object({
   cambioPendiente: z.boolean(),
 });
 
+/** Lo que una persona ve de su propia cuenta. */
+export const ownAccountSchema = accountSchema.extend({
+  vistaRutas: z.enum(ROUTE_VIEWS),
+  avatarEn: z.iso.datetime().nullable(),
+});
+
 /** Lo que ve un administrador: ni contraseñas ni nada de las rutas. */
-export const listedAccountSchema = ownAccountSchema.extend({
+export const listedAccountSchema = accountSchema.extend({
   activa: z.boolean(),
   creadaEn: z.iso.datetime(),
   ultimoAccesoEn: z.iso.datetime().nullable(),
@@ -54,7 +62,7 @@ export const listedAccountSchema = ownAccountSchema.extend({
 export type OwnAccount = z.infer<typeof ownAccountSchema>;
 export type ListedAccount = z.infer<typeof listedAccountSchema>;
 
-export function ownView(account: Account): OwnAccount {
+function accountView(account: Account): z.infer<typeof accountSchema> {
   return {
     id: account.id,
     correo: account.email,
@@ -65,9 +73,17 @@ export function ownView(account: Account): OwnAccount {
   };
 }
 
+export function ownView(account: Account, avatarAt: Date | null): OwnAccount {
+  return {
+    ...accountView(account),
+    vistaRutas: account.routeView,
+    avatarEn: avatarAt?.toISOString() ?? null,
+  };
+}
+
 export function listedView(account: Account): ListedAccount {
   return {
-    ...ownView(account),
+    ...accountView(account),
     activa: account.active,
     creadaEn: account.createdAt.toISOString(),
     ultimoAccesoEn: account.lastAccessAt?.toISOString() ?? null,

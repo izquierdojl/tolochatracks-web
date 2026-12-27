@@ -1,13 +1,23 @@
 import { ACTIVITY_ICONS, type Activity } from "../../tracks/activities.ts";
 
 /** La forma del recorrido o, si no la hay, el icono de la actividad. */
-export function Thumbnail({ shape, activity }: { shape: number[] | null; activity: Activity }) {
-  const box = "size-14 shrink-0 rounded-lg border border-line bg-surface";
+export function Thumbnail({
+  shape,
+  activity,
+  large = false,
+}: {
+  shape: number[] | null;
+  activity: Activity;
+  /** A todo el ancho, para las tarjetas. */
+  large?: boolean;
+}) {
+  const size = large ? "aspect-[4/3] w-full" : "size-14 shrink-0";
+  const box = `${size} rounded-lg border border-line bg-surface`;
   if (!shape) {
     const Icon = ACTIVITY_ICONS[activity];
     return (
       <span data-thumbnail="icono" className={`${box} flex items-center justify-center`}>
-        <Icon aria-hidden="true" className="size-6 text-brand" />
+        <Icon aria-hidden="true" className={`${large ? "size-20" : "size-6"} text-brand`} />
       </span>
     );
   }

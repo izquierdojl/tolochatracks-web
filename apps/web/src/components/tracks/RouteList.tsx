@@ -1,10 +1,12 @@
+import { TrendingUp } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
-import { ACTIVITY_LABELS } from "../../tracks/activities.ts";
+import { ACTIVITY_ICONS, ACTIVITY_LABELS } from "../../tracks/activities.ts";
 import {
   formatDateTime,
   formatDistanceShort,
   formatDuration,
+  formatElevation,
   formatMonthGroup,
   formatSpeed,
 } from "../../tracks/format.ts";
@@ -13,13 +15,18 @@ import { secondaryButton } from "../ui.tsx";
 import { TagList } from "./TagList.tsx";
 import { Thumbnail } from "./Thumbnail.tsx";
 
-/** Para elegir rutas: con ella, las tarjetas dejan de ser enlaces. */
+/** Cómo se dibujan las rutas. */
+export type RouteLayout = "lista" | "tarjetas";
+
+/** Para elegir rutas: con ella, dejan de ser enlaces. */
 export interface Picker {
   ids: number[];
   toggle: (id: number) => void;
 }
 
-const card = "flex items-center gap-3 rounded-xl border border-line bg-surface-raised p-3";
+const box = "rounded-xl border border-line bg-surface-raised p-3";
+const row = `flex items-center gap-3 ${box}`;
+const tile = `relative flex h-full flex-col gap-2 ${box}`;
 
 function Summary({ route, timeZone }: { route: ListedRoute; timeZone: string }) {
   return (
@@ -52,24 +59,67 @@ function Summary({ route, timeZone }: { route: ListedRoute; timeZone: string }) 
   );
 }
 
+/** El trazado en grande y las cifras debajo. */
+function Tile({ route, timeZone }: { route: ListedRoute; timeZone: string }) {
+  const Icon = ACTIVITY_ICONS[route.actividad];
+  return (
+    <>
+      <Thumbnail shape={route.miniatura} activity={route.actividad} large />
+      <span className="block min-w-0">
+        <span className="line-clamp-2 font-semibold wrap-anywhere">
+          {route.nombre ?? ACTIVITY_LABELS[route.actividad]}
+        </span>
+        <span className="block text-sm text-muted">{formatDateTime(route.inicio, timeZone)}</span>
+        <span className="flex items-center gap-1 text-sm text-muted">
+          <Icon aria-hidden="true" className="size-4" />
+          <span className="sr-only">Actividad: </span>
+          {ACTIVITY_LABELS[route.actividad]}
+        </span>
+        <span className="mt-1 flex flex-wrap gap-x-4">
+          <span>
+            <span className="sr-only">Distancia: </span>
+            {formatDistanceShort(route.distanciaMetros)}
+          </span>
+          <span>
+            <span className="sr-only">Tiempo activo: </span>
+            {formatDuration(route.tiempoActivoSegundos)}
+          </span>
+          <span className="flex items-center gap-1">
+            <TrendingUp aria-hidden="true" className="size-4" />
+            <span className="sr-only">Desnivel positivo: </span>
+            {formatElevation(route.desnivelPositivoMetros)}
+          </span>
+        </span>
+        <TagList names={route.etiquetas.map((tag) => tag.nombre)} />
+      </span>
+    </>
+  );
+}
+
 function Card({
+  layout,
   route,
   timeZone,
   picker,
 }: {
+  layout: RouteLayout;
   route: ListedRoute;
   timeZone: string;
   picker: Picker | undefined;
 }) {
-  const content = <Summary route={route} timeZone={timeZone} />;
+  const tiled = layout === "tarjetas";
+  const Content = tiled ? Tile : Summary;
+  const content = <Content route={route} timeZone={timeZone} />;
+  const card = tiled ? tile : row;
   return (
-    <li>
+    <li className="min-w-0">
       {picker ? (
         // La etiqueta entera es la ruta, así que la casilla se identifica con ella.
         <label className={`${card} cursor-pointer`}>
           <input
             type="checkbox"
-            className="size-5 shrink-0 accent-brand"
+            // En las tarjetas, sobre una esquina del trazado.
+            className={`size-5 shrink-0 accent-brand ${tiled ? "absolute top-5 left-5" : ""}`}
             checked={picker.ids.includes(route.id)}
             onChange={() => picker.toggle(route.id)}
           />
@@ -99,11 +149,13 @@ export function RouteList({
   query,
   timeZone,
   grouped = false,
+  layout = "lista",
   picker,
 }: {
   query: ReturnType<typeof useRouteList>;
   timeZone: string;
   grouped?: boolean;
+  layout?: RouteLayout;
   picker?: Picker | undefined;
 }) {
   const routes = query.data?.pages.flatMap((page) => page.rutas) ?? [];
@@ -120,9 +172,17 @@ export function RouteList({
   }, [routes.length, query.hasNextPage]);
 
   const list = (shown: ListedRoute[]) => (
-    <ul className="space-y-2">
+    <ul
+      className={layout === "tarjetas" ? "grid gap-3 sm:grid-cols-2 lg:grid-cols-3" : "space-y-2"}
+    >
       {shown.map((route) => (
-        <Card key={route.id} route={route} timeZone={timeZone} picker={picker} />
+        <Card
+          key={route.id}
+          layout={layout}
+          route={route}
+          timeZone={timeZone}
+          picker={picker}
+        />
       ))}
     </ul>
   );

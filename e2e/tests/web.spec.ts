@@ -89,11 +89,10 @@ test.describe("Adaptación a la pantalla", () => {
       page,
     }) => {
       await page.setViewportSize({ width, height: 800 });
-      for (const path of ["/", "/acerca", "/no-existe"]) {
+      for (const path of ["/", "/no-existe"]) {
         await page.goto(path);
         const nav = page.getByRole("navigation", { name: "Principal" });
         await expect(nav.getByRole("link", { name: "Inicio" })).toBeInViewport({ ratio: 1 });
-        await expect(nav.getByRole("link", { name: "Acerca de" })).toBeInViewport({ ratio: 1 });
         await expect(page.getByTitle("Oscuro")).toBeInViewport({ ratio: 1 });
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
         expect(await hasHorizontalScroll(page)).toBe(false);
@@ -111,7 +110,7 @@ test.describe("Accesibilidad básica", () => {
   test("Uso con teclado: foco visible en los controles y salto al contenido", async ({ page }) => {
     // React pinta después de la carga: sin esperar, el Tab puede llegar antes.
     const open = async () => {
-      await page.goto("/acerca");
+      await page.goto("/");
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     };
     await open();
@@ -133,8 +132,6 @@ test.describe("Accesibilidad básica", () => {
     await press("Tab");
     await expect(page.getByRole("link", { name: "Inicio" })).toBeFocused();
     await press("Tab");
-    await expect(page.getByRole("link", { name: "Acerca de" })).toBeFocused();
-    await press("Tab");
     await expect(page.getByRole("radio", { name: "Sistema" })).toBeFocused();
     await press("ArrowLeft");
     await expect(page.getByRole("radio", { name: "Oscuro" })).toBeChecked();
@@ -154,11 +151,11 @@ test.describe("Accesibilidad básica", () => {
 test.describe("Navegación por direcciones", () => {
   test("Recargar una página: vuelve a verse la misma", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("link", { name: "Acerca de" }).click();
+    await page.getByRole("link", { name: "Entrar" }).click();
     await page.reload();
 
-    await expect(page).toHaveURL(/\/acerca$/);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Acerca de TolochaTracks");
+    await expect(page).toHaveURL(/\/acceso$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Entrar");
   });
 
   test("Página inexistente: aviso en español con enlace al inicio", async ({ page }) => {

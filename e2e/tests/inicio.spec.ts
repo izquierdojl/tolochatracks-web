@@ -1,4 +1,4 @@
-import { createPerson, fillLogin, PASSWORD, signIn } from "./accounts.ts";
+import { createPerson, fillLogin, PASSWORD, signIn, signOut } from "./accounts.ts";
 import { expect, test } from "./fixtures.ts";
 import { newPerson, track, uploadTracks } from "./rutas.ts";
 
@@ -32,7 +32,7 @@ test.describe("Inicio según la sesión", () => {
     await page.goto("/");
     await expect(page.getByRole("main")).toContainText("Recorrido propio");
 
-    await page.getByRole("button", { name: "Cerrar sesión" }).click();
+    await signOut(page);
 
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(WELCOME);
     for (const text of ["Recorrido propio", person.name]) {
