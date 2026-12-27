@@ -244,7 +244,6 @@ async function main() {
     assert.equal(response.status, 200);
     return response.json();
   };
-  const figures = await statistics(first.url);
   const files = storedFiles(first.env);
   assert.ok(files.split("\n").length > 2, "El original debía ocupar varias partes");
 
@@ -258,6 +257,30 @@ async function main() {
   assert.equal(download.status, 200);
   assert.match(download.headers.get("Content-Disposition") ?? "", /^attachment; filename="[^"]+_original\.gpx"/);
   assert.ok(Buffer.from(await download.arrayBuffer()).equals(original), "El original descargado no es el subido");
+
+  step("Editar la ruta, enviarla a la papelera y restaurarla");
+  const write = async (method: string, path: string, body: object) =>
+    send(first.url, passwords.chosen, path, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  const route = `/rutas/${result.ruta.id}`;
+  const edited = await write("PATCH", route, { nombre: "Peñarroya ⛰️", notas: "Ficticia", etiquetas: ["Monte"] });
+  assert.equal(edited.status, 200);
+  const count = async () => {
+    const response = await send(first.url, passwords.chosen, `/rutas?texto=${encodeURIComponent("peñarroya")}`);
+    assert.equal(response.status, 200);
+    return ((await response.json()) as { totales: { rutas: number } }).totales.rutas;
+  };
+  assert.equal((await write("POST", "/rutas/papelera", { rutas: [result.ruta.id] })).status, 204);
+  assert.equal(await count(), 0);
+  assert.equal((await send(first.url, passwords.chosen, `${route}/estadisticas`)).status, 404);
+  assert.equal((await write("POST", "/papelera/restaurar", { rutas: [result.ruta.id] })).status, 204);
+  assert.equal(await count(), 1);
+  const figures = (await statistics(first.url)) as { ruta: { nombre: string; notas: string } };
+  assert.equal(figures.ruta.nombre, "Peñarroya ⛰️");
+  assert.equal(figures.ruta.notas, "Ficticia");
 
   step("Copia y restauración");
   must("sh", ["-euc", documented("copia")], first.env);

@@ -8,12 +8,15 @@ export interface CalendarRequest {
   /** `AAAA-MM`. Sin él, el de la ruta más reciente o, si no hay, el actual. */
   month?: string | undefined;
   activity?: Activity | undefined;
+  text?: string | undefined;
+  tags?: number[] | undefined;
   timeZone: string;
   now: Date;
 }
 
 async function latestMonth(db: Database, accountId: number, request: CalendarRequest) {
-  const latest = await filtered(db, accountId, { activity: request.activity })
+  const { activity, text, tags } = request;
+  const latest = await filtered(db, accountId, { activity, text, tags })
     .select("inicio")
     .orderBy("inicio", "desc")
     .limit(1)
@@ -23,7 +26,8 @@ async function latestMonth(db: Database, accountId: number, request: CalendarReq
 
 export async function calendar(db: Database, accountId: number, request: CalendarRequest) {
   const month = request.month ?? (await latestMonth(db, accountId, request));
-  const filter = { activity: request.activity, range: monthRange(month, request.timeZone) };
+  const { activity, text, tags } = request;
+  const filter = { activity, text, tags, range: monthRange(month, request.timeZone) };
   const rows = await filtered(db, accountId, filter)
     .select(["actividad", "inicio", "distancia"])
     .orderBy("inicio")

@@ -51,7 +51,7 @@ function automaticName({ activity, start }: ExportedRoute, timeZone: string): st
 }
 
 export function* gpxBlocks(route: ExportedRoute, timeZone: string): Generator<string> {
-  const { points, name, activity, start } = route;
+  const { points, name, notes, tags, activity, start } = route;
   yield '<?xml version="1.0" encoding="UTF-8"?>\n' +
     `<gpx version="1.1" creator="${CREATOR}" xmlns="http://www.topografix.com/GPX/1/1"` +
     ' xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"' +
@@ -60,9 +60,11 @@ export function* gpxBlocks(route: ExportedRoute, timeZone: string): Generator<st
     "  <metadata>\n" +
     `    <name>${escapeXml(automaticName(route, timeZone))}</name>\n` +
     `    <time>${isoInstant(start)}</time>\n` +
+    (tags.length ? `    <keywords>${escapeXml(tags.join(","))}</keywords>\n` : "") +
     "  </metadata>\n" +
     "  <trk>\n" +
     (name === null ? "" : `    <name>${escapeXml(name)}</name>\n`) +
+    (notes === null ? "" : `    <desc>${escapeXml(notes)}</desc>\n`) +
     `    <type>${ACTIVITY[activity].type}</type>\n` +
     "    <trkseg>\n";
 

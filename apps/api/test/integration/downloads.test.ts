@@ -137,6 +137,73 @@ describe("Volver a importar una descarga", () => {
   });
 });
 
+describe("Datos personales en las descargas", () => {
+  const personal = {
+    nombre: "Senda",
+    notas: "Primera línea\n<con> & sombra",
+    etiquetas: ["Monte", "Verano"],
+  };
+  const edit = (id: number, body: object) =>
+    request(c.t.server).patch(`/api/v1/rutas/${id}`).set("Cookie", c.cookies.ana).send(body);
+
+  it("Notas y etiquetas en el GPX: en la descripción y las palabras clave, en su orden", async () => {
+    const id = await imported(jsonFile());
+    await edit(id, personal).expect(200);
+
+    const text = (await file(id, "gpx")).toString();
+
+    // El orden que exige el esquema GPX 1.1.
+    expect(text).toMatch(
+      /<metadata>\s*<name>[^<]*<\/name>\s*<time>[^<]*<\/time>\s*<keywords>Monte,Verano<\/keywords>\s*<\/metadata>/,
+    );
+    expect(text).toContain(
+      "<name>Senda</name>\n    <desc>Primera línea\n&lt;con&gt; &amp; sombra</desc>\n    <type>running</type>",
+    );
+    expect((await c.results(Buffer.from(text), { cookie: c.cookies.berta }))[0]!.estado).toBe(
+      "importada",
+    );
+  });
+
+  it("Ruta sin datos personales en GPX: sin descripción ni palabras clave", async () => {
+    const id = await imported(jsonFile());
+
+    const text = (await file(id, "gpx")).toString();
+
+    expect(text).not.toMatch(/<desc>|<keywords>/);
+  });
+
+  it("Datos personales de ida y vuelta: los mismos datos y cifras en otra cuenta", async () => {
+    const id = await imported(rich());
+    await edit(id, { ...personal, actividad: "bicicleta" }).expect(200);
+
+    const [copy] = await c.results(await file(id, "json"), { cookie: c.cookies.berta });
+
+    // La marca de corregida no viaja: en la otra cuenta es la actividad del archivo.
+    const own = async (route: number) => ({ ...(await figures(route)), actividad_corregida: 0 });
+    expect(await own(copy!.ruta!.id)).toEqual(await own(id));
+    const res = await c.statistics(copy!.ruta!.id, {}, c.cookies.berta);
+    expect(res.body.ruta).toMatchObject({ nombre: "Senda", notas: personal.notas });
+    expect(res.body.ruta.etiquetas.map((t: { nombre: string }) => t.nombre)).toEqual(
+      personal.etiquetas,
+    );
+  });
+
+  it("Compatible con la app: los campos de siempre, formato 3 y los datos como añadidos", async () => {
+    const id = await imported(jsonFile());
+    const plain = JSON.parse((await file(id, "json")).toString()) as object;
+    await edit(id, personal).expect(200);
+
+    const full = JSON.parse((await file(id, "json")).toString()) as Record<string, unknown>;
+
+    const app = ["actividad", "duracionSegundos", "exportada", "fin", "formato", "id", "inicio"];
+    expect(Object.keys(plain).sort()).toEqual([...app, "puntos"].sort());
+    expect(Object.keys(full).sort()).toEqual(
+      [...app, "puntos", "nombre", "notas", "etiquetas"].sort(),
+    );
+    expect(full).toMatchObject({ ...plain, ...personal, formato: 3 });
+  });
+});
+
 describe("Descarga del original", () => {
   it.each([
     ["GPX", richGpx(), "application/gpx+xml", ".gpx"],

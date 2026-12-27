@@ -1,16 +1,29 @@
-import { useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useSession } from "../auth/session.ts";
 import { CalendarView } from "../components/tracks/CalendarView.tsx";
 import { RouteList } from "../components/tracks/RouteList.tsx";
+import { SearchField } from "../components/tracks/SearchField.tsx";
+import { SelectionBar } from "../components/tracks/SelectionBar.tsx";
+import { TagFilter } from "../components/tracks/TagFilter.tsx";
 import { TotalsSummary } from "../components/tracks/TotalsSummary.tsx";
+import { TrashNotice } from "../components/tracks/TrashNotice.tsx";
 import { Field, LoadError, Loading, primaryButton, secondaryButton } from "../components/ui.tsx";
 import { ACTIVITIES, ACTIVITY_LABELS } from "../tracks/activities.ts";
 import { isDate, thisMonth, thisYear } from "../tracks/dates.ts";
-import { apiFilters, type Filters, hasFilters, readFilters, withParams } from "../tracks/filters.ts";
-import { useRouteList } from "../tracks/queries.ts";
+import {
+  apiFilters,
+  commonFilters,
+  type Filters,
+  hasFilters,
+  knownTags,
+  readFilters,
+  withParams,
+} from "../tracks/filters.ts";
+import { type CountedTag, useRouteList, useTags } from "../tracks/queries.ts";
+import { present, routeCount, selectAll, type Selection, toggle } from "../tracks/selection.ts";
 
-type Change = (changes: Record<string, string | undefined>) => void;
+type Change = (changes: Record<string, string | string[] | undefined>) => void;
 
 /** La dirección solo cambia con una fecha completa: mientras se escribe no lo es. */
 function DateField({
@@ -53,9 +66,11 @@ function FilterBar({
   filters,
   dates,
   timeZone,
+  tags,
   onChange,
 }: {
   filters: Filters;
+  tags: CountedTag[];
   /** El calendario no aplica las fechas. */
   dates: boolean;
   timeZone: string;
@@ -66,6 +81,9 @@ function FilterBar({
   return (
     <fieldset className="mt-4 flex flex-wrap items-end gap-3">
       <legend className="sr-only">Filtros</legend>
+      <div className="w-full sm:w-64">
+        <SearchField value={filters.text} onChange={(value) => onChange({ texto: value })} />
+      </div>
       <div className="w-full sm:w-48">
         <Field label="Actividad">
           {(props) => (
@@ -117,53 +135,127 @@ function FilterBar({
           </button>
         </>
       )}
+      <TagFilter
+        tags={tags}
+        chosen={filters.tags}
+        onChange={(chosen) => onChange({ etiqueta: chosen.map(String) })}
+      />
     </fieldset>
   );
 }
+
+const NOTHING: Selection = { ids: [], limited: false };
 
 function ListView({
   filters,
   timeZone,
   onClear,
+  onTrashed,
 }: {
   filters: Filters;
   timeZone: string;
   onClear: () => void;
+  onTrashed: (ids: number[]) => void;
 }) {
-  const query = useRouteList(apiFilters(filters));
+  const requested = apiFilters(filters);
+  const query = useRouteList(requested);
   const totals = query.data?.pages[0]?.totales;
+  /** Nulo: sin modo de selección. */
+  const [selection, setSelection] = useState<Selection | null>(null);
+  const [emptied, setEmptied] = useState("");
+  const key = JSON.stringify(requested);
+  const [seen, setSeen] = useState(key);
+  if (seen !== key) {
+    setSeen(key);
+    if (selection?.ids.length) {
+      setSelection(NOTHING);
+      setEmptied("Al cambiar los filtros se ha vaciado la selección.");
+    }
+  }
 
-  if (query.isPending) return <Loading />;
-  if (!query.data || !totals) {
+  const routes = query.data?.pages.flatMap((page) => page.rutas) ?? [];
+  const loaded = routes.map((route) => route.id);
+  const chosen = selection ? present(selection.ids, loaded) : [];
+  const choose = (next: Selection | null) => {
+    setSelection(next);
+    setEmptied("");
+  };
+
+  function content() {
+    if (query.isPending) return <Loading />;
+    if (!query.data || !totals) {
+      return (
+        <div className="mt-4">
+          <LoadError message={query.error?.message ?? ""} retry={() => void query.refetch()} />
+        </div>
+      );
+    }
+    if (totals.rutas === 0) {
+      return hasFilters(filters) ? (
+        <div className="mt-6 space-y-3">
+          <p>Ninguna ruta cumple el filtro.</p>
+          <button type="button" className={secondaryButton} onClick={onClear}>
+            Quitar filtros
+          </button>
+        </div>
+      ) : (
+        <div className="mt-6 space-y-4">
+          <p>Todavía no tienes rutas. Importa las que grabaste con la app o tus archivos GPX.</p>
+          <p>
+            <Link to="/importar" className={`${primaryButton} inline-block`}>
+              Importar rutas
+            </Link>
+          </p>
+        </div>
+      );
+    }
     return (
-      <div className="mt-4">
-        <LoadError message={query.error?.message ?? ""} retry={() => void query.refetch()} />
-      </div>
+      <>
+        <TotalsSummary totals={totals} label="Totales" />
+        {selection ? (
+          <SelectionBar
+            selected={routes.filter((route) => chosen.includes(route.id))}
+            limited={selection.limited}
+            onAll={() => choose(selectAll(loaded))}
+            onDone={() => choose(NOTHING)}
+            onTrashed={(ids) => {
+              choose(NOTHING);
+              onTrashed(ids);
+            }}
+            onExit={() => choose(null)}
+          />
+        ) : (
+          <button
+            type="button"
+            className={`${secondaryButton} mt-4`}
+            onClick={() => choose(NOTHING)}
+          >
+            Seleccionar
+          </button>
+        )}
+        <RouteList
+          query={query}
+          timeZone={timeZone}
+          grouped
+          picker={
+            selection
+              ? { ids: chosen, toggle: (id) => choose(toggle(chosen, id)) }
+              : undefined
+          }
+        />
+      </>
     );
   }
-  if (totals.rutas === 0) {
-    return hasFilters(filters) ? (
-      <div className="mt-6 space-y-3">
-        <p>Ninguna ruta cumple el filtro.</p>
-        <button type="button" className={secondaryButton} onClick={onClear}>
-          Quitar filtros
-        </button>
-      </div>
-    ) : (
-      <div className="mt-6 space-y-4">
-        <p>Todavía no tienes rutas. Importa las que grabaste con la app o tus archivos GPX.</p>
-        <p>
-          <Link to="/importar" className={`${primaryButton} inline-block`}>
-            Importar rutas
-          </Link>
-        </p>
-      </div>
-    );
-  }
+
   return (
     <>
-      <TotalsSummary totals={totals} label="Totales" />
-      <RouteList query={query} timeZone={timeZone} grouped />
+      <p role="status" className="sr-only">
+        {totals && !query.isPlaceholderData ? routeCount(totals.rutas) : ""}
+      </p>
+      <p role="status" className={emptied ? "mt-3" : "sr-only"}>
+        {emptied}
+      </p>
+      {content()}
     </>
   );
 }
@@ -171,20 +263,40 @@ function ListView({
 const tab =
   "rounded-md px-3 py-1.5 aria-[current=page]:bg-brand aria-[current=page]:font-semibold aria-[current=page]:text-on-brand";
 
-export function TracksPage() {
-  const { data: account } = useSession();
+function History({ timeZone }: { timeZone: string }) {
   const [params, setParams] = useSearchParams();
-  if (!account) return null;
+  const location = useLocation();
+  const navigate = useNavigate();
+  const tags = useTags();
+  /** Lo que se acaba de enviar a la papelera, también desde el detalle. */
+  const [trashed, setTrashed] = useState(
+    () => (location.state as { trashed?: number[] } | null)?.trashed,
+  );
+  // Ya recogido: al recargar no vuelve a anunciarse.
+  useEffect(() => {
+    if (location.state) void navigate(location, { replace: true, state: null });
+  }, [location, navigate]);
 
-  const filters = readFilters(params);
+  const asked = readFilters(params);
+  const filters = tags.data ? knownTags(asked, tags.data) : asked;
   const calendar = params.get("vista") === "calendario";
   const change: Change = (changes) => setParams(withParams(params, changes), { replace: true });
   const view = (name: string | undefined) => `?${withParams(params, { vista: name })}`;
+  // Hasta saber qué etiquetas existen no se sabe qué filtrar.
+  const waiting = asked.tags.length > 0 && tags.isPending;
 
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">Rutas</h1>
+        <nav aria-label="Organizar" className="flex gap-4">
+          <Link to="/etiquetas" className="text-brand underline">
+            Etiquetas
+          </Link>
+          <Link to="/papelera" className="text-brand underline">
+            Papelera
+          </Link>
+        </nav>
         <nav aria-label="Vista" className="flex rounded-lg border border-line-strong p-0.5">
           <Link to={view(undefined)} className={tab} aria-current={calendar ? undefined : "page"}>
             Lista
@@ -194,21 +306,39 @@ export function TracksPage() {
           </Link>
         </nav>
       </div>
+      {trashed && <TrashNotice ids={trashed} onClose={() => setTrashed(undefined)} />}
       <FilterBar
         filters={filters}
         dates={!calendar}
-        timeZone={account.zonaHoraria}
+        timeZone={timeZone}
+        tags={tags.data ?? []}
         onChange={change}
       />
-      {calendar ? (
-        <CalendarView activity={filters.activity} timeZone={account.zonaHoraria} />
+      {waiting ? (
+        <Loading />
+      ) : calendar ? (
+        <CalendarView filters={commonFilters(filters)} timeZone={timeZone} />
       ) : (
         <ListView
           filters={filters}
-          timeZone={account.zonaHoraria}
-          onClear={() => change({ actividad: undefined, desde: undefined, hasta: undefined })}
+          timeZone={timeZone}
+          onTrashed={setTrashed}
+          onClear={() =>
+            change({
+              actividad: undefined,
+              desde: undefined,
+              hasta: undefined,
+              texto: undefined,
+              etiqueta: undefined,
+            })
+          }
         />
       )}
     </>
   );
+}
+
+export function TracksPage() {
+  const { data: account } = useSession();
+  return account ? <History timeZone={account.zonaHoraria} /> : null;
 }

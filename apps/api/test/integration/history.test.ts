@@ -119,6 +119,7 @@ describe("Listado de rutas", () => {
       "actividad",
       "desnivelPositivoMetros",
       "distanciaMetros",
+      "etiquetas",
       "id",
       "inicio",
       "miniatura",

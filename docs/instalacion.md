@@ -124,6 +124,18 @@ La versión que añade la consulta de las rutas suma una columna a la tabla `rut
 
 Las rutas importadas antes no tienen miniatura y muestran el icono de su actividad. Se crea al reemplazarlas con su archivo.
 
+### Edición, etiquetas y papelera
+
+La versión que añade la edición de rutas suma tres columnas a la tabla `rutas` y crea las tablas `etiquetas` y `rutas_etiquetas`, y no tiene variables nuevas. Haz antes una copia de seguridad.
+
+## Papelera
+
+Una ruta borrada pasa a la papelera de su cuenta: deja de verse en el historial, el calendario, el detalle y las descargas, y se puede restaurar durante 30 días. Pasado ese plazo se elimina definitivamente, con sus puntos; la aplicación lo comprueba al arrancar y cada hora. También se puede eliminar antes desde la papelera. El administrador no ve las papeleras ajenas.
+
+- **Archivo original compartido:** de un GPX con varias rutas se guarda un solo archivo. Se conserva, con el recorrido de la ruta eliminada dentro, mientras lo use otra ruta.
+- **Copias de seguridad:** las copias anteriores siguen conteniendo las rutas eliminadas, y restaurar una las recupera. Si deben desaparecer, borra también esas copias.
+- **Registros del proxy:** el texto que se busca en el historial viaja en la dirección de la petición (`?texto=…`). Si tu proxy guarda las direcciones en sus registros, quedará en ellos.
+
 ## Mapas y privacidad
 
 El detalle de una ruta dibuja el recorrido sobre un mapa. El fondo lo sirve un proveedor externo: OpenStreetMap, que es el inicial, OpenTopoMap o CyclOSM. Es la única petición que la web hace a otros dominios; la lista, el calendario y las demás páginas no hacen ninguna.
@@ -183,8 +195,10 @@ docker compose up -d --wait
 
 4. Levanta los servicios con `docker compose up -d --wait`.
 
-**Para volver a la versión anterior al historial** hay que ejecutar el comando de reversión una vez. Solo se pierden las miniaturas.
+**Para volver a la versión anterior a la edición y la papelera** hay que ejecutar el comando de reversión cinco veces. **Se pierden las etiquetas, las notas y la marca de actividad corregida**, y **las rutas que estén en la papelera vuelven al historial**: si no las quieres recuperar, vacía antes la papelera de cada cuenta. Los nombres y las actividades que se hayan cambiado se conservan.
 
-**Para volver a la versión anterior a la importación de rutas** hay que ejecutarlo cuatro veces: la anterior y una por cada una de las tres tablas. **Se borran todas las rutas importadas**, con sus puntos y archivos originales; las cuentas se conservan.
+**Para volver a la versión anterior al historial** hay que ejecutarlo seis veces: las cinco anteriores y una más. Se pierden además las miniaturas.
 
-**Para volver a la 0.1.0** hay que ejecutarlo seis veces: las cuatro anteriores y las dos de las cuentas. **Se borran además todas las cuentas y sesiones**. En los dos casos, haz antes la copia de seguridad.
+**Para volver a la versión anterior a la importación de rutas** hay que ejecutarlo nueve veces: las seis anteriores y una por cada una de las tres tablas. **Se borran todas las rutas importadas**, con sus puntos y archivos originales; las cuentas se conservan.
+
+**Para volver a la 0.1.0** hay que ejecutarlo once veces: las nueve anteriores y las dos de las cuentas. **Se borran además todas las cuentas y sesiones**. En los dos casos, haz antes la copia de seguridad.

@@ -1,9 +1,35 @@
 // Las consultas del historial y del detalle a la API pública.
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useState } from "react";
 import { api } from "../api/client.ts";
 import type { Activity } from "./activities.ts";
+import { withParams } from "./filters.ts";
 import type { SplitConfig } from "./format.ts";
+
+export interface Tag {
+  id: number;
+  nombre: string;
+}
+
+export interface CountedTag extends Tag {
+  rutas: number;
+}
+
+export interface TrashedRoute extends ListedRoute {
+  origen: "json" | "gpx";
+  eliminadaEn: string;
+  caducaEn: string;
+}
+
+interface TrashPage {
+  rutas: TrashedRoute[];
+  siguiente: string | null;
+  total: number;
+}
+
+type Query = Record<string, string | string[]>;
+
+const queryString = (filters: Query) => withParams(new URLSearchParams(), filters);
 
 export interface ListedRoute {
   id: number;
@@ -15,6 +41,7 @@ export interface ListedRoute {
   velocidadMediaTotal: number | null;
   desnivelPositivoMetros: number;
   miniatura: number[] | null;
+  etiquetas: Tag[];
 }
 
 export interface Totals {
@@ -76,6 +103,8 @@ export interface Statistics {
     origen: "json" | "gpx";
     inicio: string;
     fin: string;
+    notas: string | null;
+    etiquetas: Tag[];
   };
   resumen: {
     distanciaMetros: number;
@@ -102,28 +131,63 @@ export interface Statistics {
   >;
 }
 
-export function useRouteList(filters: Record<string, string>) {
+export function useRouteList(filters: Query) {
   return useInfiniteQuery({
     queryKey: ["routes", filters],
     queryFn: ({ pageParam }) => {
-      const query = new URLSearchParams(filters);
+      const query = queryString(filters);
       if (pageParam) query.set("cursor", pageParam);
       return api<RoutePage>(`/rutas?${query}`);
     },
+    initialPageParam: "",
+    getNextPageParam: (page) => page.siguiente ?? undefined,
+    // Al cambiar un filtro se sigue viendo lo anterior hasta que llega lo nuevo.
+    placeholderData: (previous) => previous,
+    retry: false,
+  });
+}
+
+export function useCalendar(filters: Query) {
+  return useQuery({
+    queryKey: ["calendar", filters],
+    queryFn: () => api<Calendar>(`/rutas/calendario?${queryString(filters)}`),
+    // Al cambiar de mes se sigue viendo el anterior hasta que llega el nuevo.
+    placeholderData: (previous) => previous,
+    retry: false,
+  });
+}
+
+export function useTags() {
+  return useQuery({
+    queryKey: ["tags"],
+    queryFn: async () => (await api<{ etiquetas: CountedTag[] }>("/etiquetas")).etiquetas,
+    retry: false,
+  });
+}
+
+export function useTrash() {
+  return useInfiniteQuery({
+    queryKey: ["trash"],
+    queryFn: ({ pageParam }) =>
+      api<TrashPage>(`/papelera${pageParam ? `?cursor=${pageParam}` : ""}`),
     initialPageParam: "",
     getNextPageParam: (page) => page.siguiente ?? undefined,
     retry: false,
   });
 }
 
-export function useCalendar(filters: Record<string, string>) {
-  return useQuery({
-    queryKey: ["calendar", filters],
-    queryFn: () => api<Calendar>(`/rutas/calendario?${new URLSearchParams(filters)}`),
-    // Al cambiar de mes se sigue viendo el anterior hasta que llega el nuevo.
-    placeholderData: (previous) => previous,
-    retry: false,
-  });
+/** Tras cambiar datos: se vuelve a pedir todo lo que puede haber cambiado. */
+export function useRefresh() {
+  const client = useQueryClient();
+  return useCallback(
+    () =>
+      Promise.all(
+        ["routes", "calendar", "tags", "trash", "statistics", "path"].map((key) =>
+          client.invalidateQueries({ queryKey: [key] }),
+        ),
+      ),
+    [client],
+  );
 }
 
 export function usePath(id: string) {

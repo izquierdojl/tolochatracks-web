@@ -81,6 +81,22 @@ export interface RoutesTable {
   importada_en: Date;
   /** Lista JSON de `tracks/thumbnail.ts`. */
   miniatura: string | null;
+  /** La persona ha cambiado la actividad del archivo. */
+  actividad_corregida: ColumnType<number | boolean, boolean | undefined, boolean>;
+  notas: ColumnType<string | null, string | null | undefined, string | null>;
+  /** Nulo: está en el historial. Si no, en la papelera desde entonces. */
+  eliminada_en: ColumnType<Date | null, Date | null | undefined, Date | null>;
+}
+
+export interface TagsTable {
+  id: Generated<number>;
+  cuenta_id: number;
+  nombre: string;
+}
+
+export interface RouteTagsTable {
+  ruta_id: number;
+  etiqueta_id: number;
 }
 
 export interface Schema {
@@ -89,4 +105,6 @@ export interface Schema {
   archivos: FilesTable;
   archivos_partes: FilePartsTable;
   rutas: RoutesTable;
+  etiquetas: TagsTable;
+  rutas_etiquetas: RouteTagsTable;
 }

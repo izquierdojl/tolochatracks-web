@@ -37,19 +37,19 @@ Se puede usar otro servidor con `TEST_DB_HOST`, `TEST_DB_PORT`, `TEST_DB_USER` y
 
 El esquema solo cambia con migraciones. Se aplican solas al arrancar, en el orden alfabético de su nombre.
 
-1. Crea un archivo en `apps/api/src/db/migrations/`, con el número siguiente al último: `0006_crear_etiquetas.ts`.
+1. Crea un archivo en `apps/api/src/db/migrations/`, con el número siguiente al último: `0012_crear_avisos.ts`.
 2. Escribe `up` y su reversión `down`:
 
    ```ts
    import type { Kysely } from "kysely";
    import type { Migration } from "kysely/migration";
 
-   export const crearEtiquetas: Migration = {
+   export const crearAvisos: Migration = {
      async up(db: Kysely<unknown>) {
-       await db.schema.createTable("etiquetas").addColumn("id", "integer", (col) => col.primaryKey()).execute();
+       await db.schema.createTable("avisos").addColumn("id", "integer", (col) => col.primaryKey()).execute();
      },
      async down(db: Kysely<unknown>) {
-       await db.schema.dropTable("etiquetas").execute();
+       await db.schema.dropTable("avisos").execute();
      },
    };
    ```
@@ -57,11 +57,11 @@ El esquema solo cambia con migraciones. Se aplican solas al arrancar, en el orde
 3. Regístrala en `apps/api/src/db/migrations/index.ts`:
 
    ```ts
-   import { crearEtiquetas } from "./0006_crear_etiquetas.ts";
+   import { crearAvisos } from "./0012_crear_avisos.ts";
 
    export const migrations: Record<string, Migration> = {
      // ...las anteriores, y:
-     "0006_crear_etiquetas": crearEtiquetas,
+     "0012_crear_avisos": crearAvisos,
    };
    ```
 

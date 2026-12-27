@@ -1,12 +1,16 @@
-import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { ApiError } from "../api/client.ts";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Pencil, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { api, ApiError } from "../api/client.ts";
 import { useSession } from "../auth/session.ts";
 import { Charts } from "../components/tracks/Charts.tsx";
 import { Downloads } from "../components/tracks/Downloads.tsx";
+import { EditForm } from "../components/tracks/EditForm.tsx";
 import { MapSection } from "../components/tracks/MapSection.tsx";
 import { Splits } from "../components/tracks/Splits.tsx";
-import { LoadError, Loading } from "../components/ui.tsx";
+import { TagList } from "../components/tracks/TagList.tsx";
+import { LoadError, Loading, secondaryButton } from "../components/ui.tsx";
 import { ACTIVITY_ICONS, ACTIVITY_LABELS, usesPace } from "../tracks/activities.ts";
 import {
   formatDateTime,
@@ -20,7 +24,13 @@ import {
   type SplitConfig,
 } from "../tracks/format.ts";
 import { readSplitConfig, saveSplitConfig } from "../tracks/preferences.ts";
-import { type Coordinates, type Statistics, usePath, useStatistics } from "../tracks/queries.ts";
+import {
+  type Coordinates,
+  type Statistics,
+  usePath,
+  useRefresh,
+  useStatistics,
+} from "../tracks/queries.ts";
 
 const back = (
   <Link to="/rutas" className="text-brand underline">
@@ -68,6 +78,73 @@ function figures({ ruta, resumen }: Statistics, timeZone: string): [string, stri
   ];
 }
 
+/** Notas, etiquetas y las acciones sobre la ruta. */
+function Personal({ route }: { route: Statistics["ruta"] }) {
+  const [editing, setEditing] = useState(false);
+  const edit = useRef<HTMLButtonElement>(null);
+  const closed = useRef(false);
+  const navigate = useNavigate();
+  const client = useQueryClient();
+  const refresh = useRefresh();
+  const trash = useMutation({
+    mutationFn: () =>
+      api("/rutas/papelera", { method: "POST", body: { rutas: [route.id] } }),
+    onSuccess: async () => {
+      await navigate("/rutas", { state: { trashed: [route.id] } });
+      // La ruta ya no se puede pedir: se olvida en lugar de volver a pedirla.
+      const id = String(route.id);
+      client.removeQueries({ queryKey: ["statistics", id] });
+      client.removeQueries({ queryKey: ["path", id] });
+      await refresh();
+    },
+  });
+
+  // Al cerrar el formulario, el foco vuelve a su botón.
+  useEffect(() => {
+    if (!editing && closed.current) edit.current?.focus();
+  }, [editing]);
+
+  if (editing) {
+    return (
+      <EditForm
+        route={route}
+        onClose={() => {
+          closed.current = true;
+          setEditing(false);
+        }}
+      />
+    );
+  }
+  return (
+    <div className="mt-4 space-y-3">
+      <TagList names={route.etiquetas.map((tag) => tag.nombre)} />
+      {route.notas && (
+        <section aria-label="Notas">
+          <p className="whitespace-pre-wrap wrap-anywhere">{route.notas}</p>
+        </section>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <button ref={edit} type="button" className={secondaryButton} onClick={() => setEditing(true)}>
+          <Pencil aria-hidden="true" className="mr-1 inline size-4" />
+          Editar
+        </button>
+        <button
+          type="button"
+          className={secondaryButton}
+          aria-disabled={trash.isPending}
+          onClick={() => {
+            if (!trash.isPending) trash.mutate();
+          }}
+        >
+          <Trash2 aria-hidden="true" className="mr-1 inline size-4" />
+          Enviar a la papelera
+        </button>
+      </div>
+      {trash.isError && <p role="alert">{trash.error.message}</p>}
+    </div>
+  );
+}
+
 function Track({ id, timeZone }: { id: string; timeZone: string }) {
   const [config, setConfig] = useState(readSplitConfig);
   const [position, setPosition] = useState<Coordinates | null>(null);
@@ -105,7 +182,12 @@ function Track({ id, timeZone }: { id: string; timeZone: string }) {
           )}
         </div>
       </header>
-      <Downloads id={id} origin={data?.ruta.origen} />
+      {data && <Personal route={data.ruta} />}
+      <Downloads
+        id={id}
+        origin={data?.ruta.origen}
+        personal={!!data && (!!data.ruta.notas || data.ruta.etiquetas.length > 0)}
+      />
       <MapSection query={path} position={position} />
       {statistics.isPending && !data && <Loading />}
       {statistics.isError && !data && (

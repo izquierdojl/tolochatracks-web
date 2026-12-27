@@ -16,10 +16,16 @@ export const uniqueEmail = () => `persona-${randomUUID().slice(0, 8)}@example.or
 
 async function apiAs(baseURL: string, email: string, password: string) {
   const context: APIRequestContext = await request.newContext({ baseURL });
-  const login = await context.post("/api/v1/sesion", {
-    data: { correo: email, clave: password },
-  });
-  expect(login.status()).toBe(200);
+  // Los accesos en curso cuentan para el límite: si varios tests entran a la vez
+  // como administrador, alguno recibe 429 durante un instante.
+  await expect
+    .poll(async () => {
+      const login = await context.post("/api/v1/sesion", {
+        data: { correo: email, clave: password },
+      });
+      return login.status();
+    })
+    .toBe(200);
   return context;
 }
 

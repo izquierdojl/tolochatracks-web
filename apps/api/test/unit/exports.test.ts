@@ -33,6 +33,8 @@ function route(overrides: Partial<ExportedRoute> = {}): ExportedRoute {
   return {
     appId: null,
     name: null,
+    notes: null,
+    tags: [],
     activity: "senderismo",
     start: points[0]!.time,
     end: points[points.length - 1]!.time,
@@ -77,7 +79,8 @@ describe("Descarga en GPX", () => {
     const text = gpxOf(route({ name }));
 
     expect(text).toContain("&lt;b&gt; &amp; &quot;c&quot; &apos;d&apos;");
-    expect(read(text).name).toBe("Ruta <b> & \"c\" 'd'  🌲\r\nfin");
+    // Al importar, un nombre pierde los caracteres de control; el salto pasa a espacio.
+    expect(read(text).name).toBe("Ruta <b> & \"c\" 'd'  🌲 fin");
   });
 
   it("los números muy pequeños o grandes se escriben sin exponente", () => {

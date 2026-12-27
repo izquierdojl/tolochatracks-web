@@ -1,11 +1,14 @@
 // Importa un archivo en una cuenta: todo o nada.
-import { CALCULATION_VERSION, summarize, type Summary } from "../calculations/statistics.ts";
-import { validPoints } from "../calculations/summary.ts";
+import type { Summary } from "../calculations/statistics.ts";
 import { type Activity, millis } from "../calculations/types.ts";
 import type { Database } from "../db/database.ts";
 import { AppError } from "../errors.ts";
-import { thumbnail } from "../tracks/thumbnail.ts";
+import { fillRouteTags } from "../tags/tags.ts";
+import { activityColumns, derive } from "../tracks/derived.ts";
+import { withAccountLock } from "../tracks/lock.ts";
+import { routeNotFound, trashedRoutes, visibleRoutes } from "../tracks/scope.ts";
 import { encodeTrace } from "../tracks/trace.ts";
+import { destroyExpired, restoreRoutes } from "../tracks/trash.ts";
 import { parseFile } from "./file.ts";
 import { deleteUnusedFile, pack, type PackedFile, saveFile } from "./files.ts";
 import {
@@ -29,7 +32,7 @@ export interface RouteView {
 export interface Result {
   indice: number;
   nombre: string | null;
-  estado: "importada" | "reemplazada" | "repetida" | "rechazada";
+  estado: "importada" | "reemplazada" | "repetida" | "papelera" | "restaurada" | "rechazada";
   ruta: RouteView | null;
   reemplazable: boolean;
   motivo: Notice | null;
@@ -48,10 +51,10 @@ interface Prepared {
   thumbnail: string | null;
 }
 
-const notFound = () => new AppError(404, "NOT_FOUND", "La ruta no existe");
+const mismatch = (action: "reemplazar" | "restaurar") =>
+  new AppError(409, "ROUTE_MISMATCH", `El archivo no corresponde a la ruta que se quiere ${action}`);
 
-const mismatch = () =>
-  new AppError(409, "ROUTE_MISMATCH", "El archivo no corresponde a la ruta que se quiere reemplazar");
+const IN_TRASH: Notice = { codigo: "IN_TRASH", mensaje: "Está en la papelera" };
 
 const ALREADY_IMPORTED: Notice = { codigo: "ALREADY_IMPORTED", mensaje: "Ya está importada" };
 const BETTER_VERSION: Notice = {
@@ -84,13 +87,13 @@ const storedView = (stored: StoredRoute): RouteView => ({
 
 const toDate = (micros: number) => new Date(millis(micros));
 
-/** Las columnas que proceden del archivo, salvo el nombre. */
+/** Las columnas que proceden del archivo, salvo los datos personales. */
 function columns(origin: Origin, { data, summary, thumbnail }: Prepared) {
   const { first, last, firstAt, lastAt } = extremes(data);
   return {
+    ...activityColumns(data.activity, { summary, thumbnail }),
     origen: origin,
     app_id: data.appId,
-    actividad: data.activity,
     inicio: toDate(data.start),
     fin: toDate(data.end),
     primer_punto_en: new Date(firstAt),
@@ -99,33 +102,22 @@ function columns(origin: Origin, { data, summary, thumbnail }: Prepared) {
     primera_lon: first.lon,
     ultima_lat: last.lat,
     ultima_lon: last.lon,
-    distancia: summary.distance,
-    velocidad_media: summary.averageSpeed,
-    velocidad_maxima: summary.maxSpeed,
-    desnivel_positivo: summary.elevationGain,
-    desnivel_negativo: summary.elevationLoss,
-    velocidad_media_total: summary.overallSpeed,
-    velocidad_media_movimiento: summary.movingSpeed,
-    altitud_minima: summary.minAltitude,
-    altitud_maxima: summary.maxAltitude,
     tiempo_activo_ms: summary.activeTimeMs,
     tiempo_total_ms: summary.totalTimeMs,
     puntos: data.points.length,
-    puntos_validos: summary.validPoints,
-    calculo_version: CALCULATION_VERSION,
-    miniatura: thumbnail,
   };
 }
 
 async function prepare({ route }: ParsedRoute): Promise<Prepared | undefined> {
   if (!route) return undefined;
-  const shape = thumbnail(validPoints(route.points, route.activity));
-  return {
-    data: route,
-    summary: summarize(route),
-    trace: await pack(encodeTrace(route)),
-    thumbnail: shape && JSON.stringify(shape),
-  };
+  return { data: route, ...derive(route), trace: await pack(encodeTrace(route)) };
+}
+
+/** Si la persona corrigió la actividad, las cifras se calculan con la suya. */
+function keepingActivity(stored: StoredRoute, prepared: Prepared): Prepared {
+  if (!stored.actividad_corregida || stored.actividad === prepared.data.activity) return prepared;
+  const data = { ...prepared.data, activity: stored.actividad };
+  return { ...prepared, data, ...derive(data) };
 }
 
 /** Lo que comparten las escrituras de un mismo archivo. */
@@ -135,36 +127,43 @@ function writer(trx: Database, accountId: number, origin: Origin, file: PackedFi
   const original = async () =>
     (originalId ??= await saveFile(trx, accountId, "original", file, now));
 
+  const view = async (id: number) =>
+    storedView((await findRoute(visibleRoutes(trx, accountId), id))!);
+
   return {
     async insert(prepared: Prepared): Promise<RouteView> {
       const values = {
         ...columns(origin, prepared),
         nombre: prepared.data.name,
+        notas: prepared.data.notes,
         cuenta_id: accountId,
         original_id: await original(),
         trazado_id: await saveFile(trx, accountId, "trazado", prepared.trace, now),
         importada_en: now,
       };
       const { insertId } = await trx.insertInto("rutas").values(values).executeTakeFirstOrThrow();
-      return storedView((await findRoute(trx, accountId, Number(insertId)))!);
+      await fillRouteTags(trx, accountId, Number(insertId), prepared.data.tags);
+      return view(Number(insertId));
     },
-    /** La misma fila: conserva su identificador, su nombre y lo que no sea del archivo. */
+    /** La misma fila: conserva su identificador y lo que haya puesto la persona. */
     async replace(stored: StoredRoute, prepared: Prepared): Promise<RouteView> {
       await trx
         .updateTable("rutas")
         .set({
-          ...columns(origin, prepared),
+          ...columns(origin, keepingActivity(stored, prepared)),
           nombre: stored.nombre ?? prepared.data.name,
+          notas: stored.notas ?? prepared.data.notes,
           original_id: await original(),
           trazado_id: await saveFile(trx, accountId, "trazado", prepared.trace, now),
         })
         .where("id", "=", stored.id)
         .where("cuenta_id", "=", accountId)
         .execute();
+      await fillRouteTags(trx, accountId, stored.id, prepared.data.tags);
       // Después de reapuntar, nunca antes.
       await deleteUnusedFile(trx, accountId, stored.trazado_id);
       await deleteUnusedFile(trx, accountId, stored.original_id);
-      return storedView((await findRoute(trx, accountId, stored.id))!);
+      return view(stored.id);
     },
   };
 }
@@ -194,48 +193,66 @@ const repeated = (index: number, parsed: ParsedRoute, stored: StoredRoute, origi
   });
 };
 
-/** Importación normal de una ruta: nueva, repetida o JSON que sustituye a su GPX. */
+const inTrash = (index: number, parsed: ParsedRoute, stored: StoredRoute) =>
+  result(index, parsed, { estado: "papelera", ruta: storedView(stored), motivo: IN_TRASH });
+
+interface Context {
+  trx: Database;
+  accountId: number;
+  origin: Origin;
+  write: Writer;
+  now: Date;
+}
+
+/** Importación normal de una ruta: nueva, repetida, borrada o JSON que sustituye a su GPX. */
 async function importRoute(
-  trx: Database,
-  accountId: number,
-  origin: Origin,
-  write: Writer,
+  { trx, accountId, origin, write, now }: Context,
   index: number,
   parsed: ParsedRoute,
   prepared: Prepared,
 ): Promise<Result> {
   const { data } = prepared;
   const avisos = discardedNotices(parsed.discarded);
+  const visible = () => visibleRoutes(trx, accountId);
+  const trashed = () => trashedRoutes(trx, accountId, now);
   if (origin === "json") {
-    const same = await findByAppId(trx, accountId, data.appId!);
+    const same = await findByAppId(visible(), data.appId!);
     if (same) return repeated(index, parsed, same, origin);
-    const fromGpx = await findByExtremes(trx, accountId, data, "gpx");
+    const deleted = await findByAppId(trashed(), data.appId!);
+    if (deleted) return inTrash(index, parsed, deleted);
+    const fromGpx = await findByExtremes(visible(), data, "gpx");
     if (fromGpx) {
       const ruta = await write.replace(fromGpx, prepared);
       return result(index, parsed, {
         estado: "reemplazada",
-        nombre: fromGpx.nombre,
+        nombre: fromGpx.nombre ?? parsed.name,
         ruta,
         avisos: [REPLACED_GPX, ...avisos],
       });
     }
+    const deletedGpx = await findByExtremes(trashed(), data, "gpx");
+    if (deletedGpx) return inTrash(index, parsed, deletedGpx);
   } else {
-    const same = await findByExtremes(trx, accountId, data);
+    const same = await findByExtremes(visible(), data);
     if (same) return repeated(index, parsed, same, origin);
+    const deleted = await findByExtremes(trashed(), data);
+    if (deleted) return inTrash(index, parsed, deleted);
   }
   return result(index, parsed, { estado: "importada", ruta: await write.insert(prepared), avisos });
 }
 
+/** Otra ruta, visible o borrada, que ya tenga ese identificador de la app. */
+async function findAnyByAppId({ trx, accountId, now }: Context, appId: string) {
+  return (
+    (await findByAppId(visibleRoutes(trx, accountId), appId)) ??
+    (await findByAppId(trashedRoutes(trx, accountId, now), appId))
+  );
+}
+
 /** Si la ruta del archivo es la que se pide reemplazar. Un GPX nunca sustituye a un JSON. */
-async function replaces(
-  trx: Database,
-  accountId: number,
-  origin: Origin,
-  target: StoredRoute,
-  data: ImportedRoute,
-): Promise<boolean> {
-  if (origin === "json") {
-    const same = await findByAppId(trx, accountId, data.appId!);
+async function replaces(context: Context, target: StoredRoute, data: ImportedRoute) {
+  if (context.origin === "json") {
+    const same = await findAnyByAppId(context, data.appId!);
     if (same) return same.id === target.id;
   }
   return target.origen === "gpx" && sameExtremes(target, data);
@@ -243,22 +260,21 @@ async function replaces(
 
 /** Con `replace`, solo se procesan las rutas del archivo que coinciden con esa. */
 async function replaceRoute(
-  trx: Database,
-  accountId: number,
-  origin: Origin,
-  write: Writer,
+  context: Context,
   routes: ParsedRoute[],
   prepared: (Prepared | undefined)[],
   id: number,
 ): Promise<Result[]> {
-  const target = await findRoute(trx, accountId, id);
-  if (!target) throw notFound();
+  const { trx, accountId, origin, write } = context;
+  const target = await findRoute(visibleRoutes(trx, accountId), id);
+  if (!target) throw routeNotFound();
   const results: Result[] = [];
   for (const [index, parsed] of routes.entries()) {
     const route = prepared[index];
-    if (!route || !(await replaces(trx, accountId, origin, target, route.data))) continue;
+    if (!route || !(await replaces(context, target, route.data))) continue;
     if (results.length) {
-      results.push(repeated(index, parsed, (await findRoute(trx, accountId, id))!, origin));
+      const current = (await findRoute(visibleRoutes(trx, accountId), id))!;
+      results.push(repeated(index, parsed, current, origin));
       continue;
     }
     results.push(
@@ -270,8 +286,56 @@ async function replaceRoute(
       }),
     );
   }
-  if (!results.length) throw mismatch();
+  if (!results.length) throw mismatch("reemplazar");
   return results;
+}
+
+/**
+ * Saca de la papelera la ruta indicada si el archivo es el suyo. Solo un JSON que
+ * sustituye a un GPX cambia algo más.
+ */
+async function restoreRoute(
+  context: Context,
+  routes: ParsedRoute[],
+  prepared: (Prepared | undefined)[],
+  id: number,
+): Promise<Result[]> {
+  const { trx, accountId, origin, write, now } = context;
+  const target = await findRoute(trashedRoutes(trx, accountId, now), id);
+  if (!target) throw routeNotFound();
+  const updates = origin === "json" && target.origen === "gpx";
+
+  for (const [index, parsed] of routes.entries()) {
+    const route = prepared[index];
+    if (!route) continue;
+    const { data } = route;
+    const matches =
+      origin === "json" && target.origen === "json"
+        ? data.appId === target.app_id
+        : sameExtremes(target, data);
+    if (!matches) continue;
+    // Si otra ruta tiene ya ese identificador, el archivo es de ella.
+    if (updates) {
+      const same = await findAnyByAppId(context, data.appId!);
+      if (same && same.id !== id) continue;
+    }
+    await restoreRoutes(trx, accountId, [id], now);
+    return [
+      result(index, parsed, {
+        estado: "restaurada",
+        nombre: target.nombre ?? parsed.name,
+        ruta: updates ? await write.replace(target, route) : storedView(target),
+        avisos: updates ? [REPLACED_GPX, ...discardedNotices(parsed.discarded)] : [],
+      }),
+    ];
+  }
+  throw mismatch("restaurar");
+}
+
+/** Lo que se pide hacer con una ruta concreta, en lugar de importar. */
+export interface Target {
+  replace?: number | undefined;
+  restore?: number | undefined;
 }
 
 export async function importFile(
@@ -279,7 +343,7 @@ export async function importFile(
   accountId: number,
   content: Buffer,
   now: Date,
-  replace?: number,
+  { replace, restore }: Target = {},
 ): Promise<ImportResponse> {
   // Todo lo que no necesita la base de datos va antes de la transacción.
   const { origin, routes } = parseFile(content);
@@ -287,31 +351,22 @@ export async function importFile(
   for (const route of routes) prepared.push(await prepare(route));
   const file = await pack(content);
 
-  const resultados = await db
-    .transaction()
-    .setIsolationLevel("read committed")
-    .execute(async (trx) => {
-      // Las importaciones de una cuenta van de una en una: no hay duplicados.
-      await trx
-        .selectFrom("cuentas")
-        .select("id")
-        .where("id", "=", accountId)
-        .forUpdate()
-        .execute();
-      const write = writer(trx, accountId, origin, file, now);
-      if (replace !== undefined) {
-        return replaceRoute(trx, accountId, origin, write, routes, prepared, replace);
-      }
-      const results: Result[] = [];
-      for (const [index, parsed] of routes.entries()) {
-        const route = prepared[index];
-        results.push(
-          route
-            ? await importRoute(trx, accountId, origin, write, index, parsed, route)
-            : result(index, parsed, {}),
-        );
-      }
-      return results;
-    });
+  // Las escrituras de una cuenta van de una en una: no hay duplicados.
+  const resultados = await withAccountLock(db, accountId, async (trx) => {
+    // Sin esto, el identificador de una caducada impediría importarla como nueva.
+    await destroyExpired(trx, accountId, now);
+    const write = writer(trx, accountId, origin, file, now);
+    const context: Context = { trx, accountId, origin, write, now };
+    if (restore !== undefined) return restoreRoute(context, routes, prepared, restore);
+    if (replace !== undefined) return replaceRoute(context, routes, prepared, replace);
+    const results: Result[] = [];
+    for (const [index, parsed] of routes.entries()) {
+      const route = prepared[index];
+      results.push(
+        route ? await importRoute(context, index, parsed, route) : result(index, parsed, {}),
+      );
+    }
+    return results;
+  });
   return { formato: origin, resultados };
 }

@@ -76,7 +76,7 @@ Una migración por cada cambio de esquema:
 - `visibleRoutes(db, accountId)`: cuenta y `eliminada_en is null`.
 - `trashedRoutes(db, accountId, now)`: cuenta y `eliminada_en > now - 30 días`.
 
-`filtered` (lista, totales y calendario) y `loadRoute` (cifras, trazado y descargas) parten de `visibleRoutes`. Solo acceden a la tabla sin pasar por él la inserción y las actualizaciones por identificador de una fila ya bloqueada, `deleteUnusedFile` y la purga.
+`filtered` (lista, totales y calendario) y `loadRoute` (cifras, trazado y descargas) parten de `visibleRoutes`. Solo acceden a la tabla sin pasar por él la inserción y las actualizaciones por identificador de una fila ya bloqueada, `deleteUnusedFile`, la purga y el recuento de `listTags`, que une `rutas_etiquetas` con `rutas` y filtra la cuenta y la papelera en la propia unión.
 
 Un test recorre todas las operaciones publicadas con `/rutas/:id` y comprueba que responden 404 con una ruta de la papelera. Una operación nueva queda cubierta sin tocarlo.
 
@@ -118,7 +118,7 @@ Todas con acceso `account`. Los cuerpos rechazan campos desconocidos.
 
 ### 6. Textos y etiquetas
 
-- **Nombre y notas:** se normalizan a NFC, se quitan los caracteres de control (salvo tabulador y salto de línea en las notas), `\r\n` pasa a `\n` y se recortan los extremos. Vacío equivale a nulo. Los límites cuentan caracteres Unicode, no unidades UTF-16.
+- **Nombre y notas:** se normalizan a NFC, se quitan los caracteres de control. Las notas conservan el tabulador y el salto de línea; en el nombre y las etiquetas pasan a ser un espacio, para no juntar palabras, `\r\n` pasa a `\n` y se recortan los extremos. Vacío equivale a nulo. Los límites cuentan caracteres Unicode, no unidades UTF-16.
 - **Etiquetas:** igual, además de reducir los espacios seguidos a uno.
 - La importación aplica las mismas funciones a los nombres de los GPX y a los datos del JSON, pero recorta u omite en lugar de rechazar.
 - **La igualdad la decide MariaDB**, no JavaScript: se busca o inserta cada nombre bajo la clave única y se quitan los repetidos por identificador. Así no hay dos definiciones de «la misma etiqueta».
@@ -162,7 +162,7 @@ Si la encontrada está en la papelera, el resultado es `papelera`, con `reemplaz
 - Se ejecuta después de empezar a atender peticiones, para que una purga larga no retrase el arranque, y se repite cada hora con un temporizador que no impide parar el proceso. Una ejecución no empieza si la anterior sigue en marcha.
 - Busca las rutas caducadas de todas las cuentas y borra **una por transacción**, con el bloqueo de su cuenta y comprobando de nuevo que sigue caducada.
 - Entre rutas comprueba si se ha pedido parar. `stop` cancela el temporizador y espera a la transacción en curso antes de cerrar la base de datos.
-- Registra solo cuántas ha borrado. Si falla, registra el código del error y sigue en la siguiente ejecución.
+- Registra solo cuántas ha borrado. Si una ruta falla, sigue con las demás, registra una vez por pasada cuántas han fallado y el código del primer error, y las reintenta en la siguiente ejecución.
 
 **Alternativa:** el programador de eventos de MariaDB. Se descarta porque está desactivado por defecto y no conoce la regla de los archivos compartidos.
 

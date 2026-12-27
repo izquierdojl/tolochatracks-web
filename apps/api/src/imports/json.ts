@@ -1,5 +1,6 @@
 // Mismas reglas que `Sesion.desdeJson` y `PuntoRuta.desdeJson` de la app.
 import { ACTIVITIES, type Activity, type TrackPoint } from "../calculations/types.ts";
+import { importedName, importedNotes, importedTags } from "../tags/names.ts";
 import { unreadableFile, unsupportedFile } from "./errors.ts";
 import type { ParsedFile, ParsedRoute } from "./model.ts";
 import { parseInstant } from "./time.ts";
@@ -102,10 +103,13 @@ function parseRoute(data: JsonObject): ParsedRoute {
   const activity = ACTIVITIES.includes(data.actividad as Activity)
     ? (data.actividad as Activity)
     : "otras";
+  const name = importedName(data.nombre);
+  const notes = importedNotes(data.notas);
+  const tags = importedTags(data.etiquetas);
   return {
-    name: null,
+    name,
     discarded,
-    route: { appId, name: null, activity, start, end, activeTime, points },
+    route: { appId, name, notes, tags, activity, start, end, activeTime, points },
   };
 }
 

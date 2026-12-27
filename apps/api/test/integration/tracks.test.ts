@@ -28,6 +28,8 @@ describe("Consulta de las cifras", () => {
     expect(ruta).toEqual({
       id,
       nombre: null,
+      notas: null,
+      etiquetas: [],
       actividad: "correr",
       origen: "json",
       inicio: "2026-05-01T08:00:00.000Z",

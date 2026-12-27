@@ -2,6 +2,7 @@
 // declare el archivo ni lee nada externo.
 import { SaxesParser } from "saxes";
 import type { Activity, TrackPoint } from "../calculations/types.ts";
+import { importedName } from "../tags/names.ts";
 import { noTracks, unreadableFile, unsupportedFile } from "./errors.ts";
 import type { ParsedFile, ParsedRoute } from "./model.ts";
 import { parseInstant } from "./time.ts";
@@ -10,7 +11,6 @@ import { parseAltitude, parseCoordinates } from "./values.ts";
 
 /** Un GPX real no pasa de unos pocos niveles; más haría cuadrática la lectura. */
 const MAX_DEPTH = 100;
-const MAX_NAME_LENGTH = 200;
 const GAP = 60_000_000;
 const APP_CREATOR = "TolochaTracks";
 
@@ -129,7 +129,7 @@ function readTracks(text: string): { creator: string | undefined; tracks: RawTra
 }
 
 function parseTrack(raw: RawTrack, fromApp: boolean): ParsedRoute {
-  const name = fromApp ? null : [...raw.name].slice(0, MAX_NAME_LENGTH).join("") || null;
+  const name = fromApp ? null : importedName(raw.name);
   const read: { point: TrackPoint; part: number }[] = [];
   let withTime = 0;
   for (const source of raw.points) {
@@ -179,6 +179,8 @@ function parseTrack(raw: RawTrack, fromApp: boolean): ParsedRoute {
     route: {
       appId: null,
       name,
+      notes: null,
+      tags: [],
       activity: activityFromType(raw.type),
       start: points[0]!.time,
       end: points[points.length - 1]!.time,
