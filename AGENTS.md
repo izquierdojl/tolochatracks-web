@@ -22,7 +22,7 @@ Los cambios siguen OpenSpec: las specs vigentes están en `openspec/specs/` y lo
 
 - No implementes nada sin un cambio aprobado ni reduzcas el alcance de una spec. Si algo es ambiguo, pregunta.
 - Las restricciones para los documentos están en `openspec/config.yaml`. Los modelos de cada fase, en `sdd.config.yaml` (aplicar con `sdd sync`).
-- Las tareas planeadas y su estado están en `docs/decisiones.md`, que enlaza las decisiones de producto acordadas. Lee ambas antes de proponer un cambio y actualiza ese documento al archivarlo.
+- Las tareas planeadas y su estado están en `docs/hoja-de-ruta.md`, que enlaza las decisiones de producto acordadas. Lee ambas antes de proponer un cambio y actualiza ese documento al archivarlo.
 
 Requieren aprobación de una persona: dependencias nuevas, cambios de autenticación, migraciones destructivas y cambios en la configuración de GitHub.
 

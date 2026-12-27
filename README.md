@@ -34,6 +34,8 @@ npm run test:e2e
 
 Las ramas, las comprobaciones, la publicación y las migraciones están en la [guía de desarrollo](docs/desarrollo.md).
 
+Lo que está planeado se sigue en la [hoja de ruta](docs/hoja-de-ruta.md).
+
 ## Licencia
 
 [MIT](LICENSE).

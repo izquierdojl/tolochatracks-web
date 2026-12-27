@@ -1,4 +1,4 @@
-# Decisiones y tareas planeadas
+# Hoja de ruta
 
 Seguimiento de lo que queda por hacer y de las decisiones que lo condicionan. Actualízalo al archivar un cambio o al tomar una decisión nueva.
 
