@@ -4,12 +4,9 @@ import { api } from "../api/client.ts";
 import { useSession } from "../auth/session.ts";
 import { ServiceNotice } from "./ServiceNotice.tsx";
 import { ThemeSelector } from "./ThemeSelector.tsx";
-import { secondaryButton } from "./ui.tsx";
+import { UserMenu } from "./UserMenu.tsx";
 
-const links = [
-  { to: "/", label: "Inicio" },
-  { to: "/acerca", label: "Acerca de" },
-];
+const links = [{ to: "/", label: "Inicio" }];
 
 const linkClass =
   "rounded-lg px-3 py-2 text-muted aria-[current=page]:font-semibold aria-[current=page]:text-brand";
@@ -27,11 +24,7 @@ export function Layout() {
       ? [
           { to: "/rutas", label: "Rutas" },
           { to: "/importar", label: "Importar" },
-          { to: "/cuenta", label: "Mi cuenta" },
         ]
-      : []),
-    ...(account?.rol === "administrador"
-      ? [{ to: "/administracion/cuentas", label: "Cuentas" }]
       : []),
   ];
 
@@ -63,20 +56,7 @@ export function Layout() {
                 Entrar
               </Link>
             )}
-            {account && (
-              <>
-                <span className="max-w-40 truncate font-semibold" title={account.nombre}>
-                  {account.nombre}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => logout.mutate()}
-                  className={secondaryButton}
-                >
-                  Cerrar sesión
-                </button>
-              </>
-            )}
+            {account && <UserMenu account={account} onLogout={() => logout.mutate()} />}
           </div>
         </div>
       </header>

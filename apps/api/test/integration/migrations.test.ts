@@ -236,6 +236,7 @@ describe("Migraciones de cuentas, sesiones y rutas", () => {
         "rutas",
         "etiquetas",
         "rutas_etiquetas",
+        "avatares",
       ]),
     );
 
@@ -277,12 +278,54 @@ describe("Migraciones de cuentas, sesiones y rutas", () => {
       eliminada_en: null,
     }));
 
-    await migrateToLatest(db, realMigrations, logger);
+    // Hasta la última de la papelera y las etiquetas, haya las que haya después.
+    const organized = upTo((name) => name <= "0011_crear_rutas_etiquetas");
+    await migrateToLatest(db, organized, logger);
     expect(await rows()).toEqual(migrated);
-    for (let i = 0; i < 5; i++) await revertLast(db, realMigrations);
+    for (let i = 0; i < 5; i++) await revertLast(db, organized);
     expect(await rows()).toEqual(stored);
-    await migrateToLatest(db, realMigrations, logger);
+    await migrateToLatest(db, organized, logger);
     expect(await rows()).toEqual(migrated);
+  });
+
+  it("Vista de las cuentas existentes: al actualizar y en las nuevas es la lista", async () => {
+    const { logger } = memoryLogger();
+    const column = "0012_anadir_vista_rutas";
+    await migrateToLatest(db, upTo((name) => name < column), logger);
+    const withColumn = upTo((name) => name <= column);
+    await storeRoute();
+    const rows = async () => (await sql<object>`SELECT * FROM cuentas`.execute(db)).rows;
+    const stored = await rows();
+    const migrated = stored.map((row) => ({ ...row, vista_rutas: "lista" }));
+
+    await migrateToLatest(db, withColumn, logger);
+    expect(await rows()).toEqual(migrated);
+    expect(await revertLast(db, withColumn)).toBe(column);
+    expect(await rows()).toEqual(stored);
+    await migrateToLatest(db, withColumn, logger);
+    expect(await rows()).toEqual(migrated);
+
+    await sql`INSERT INTO cuentas (correo, nombre, clave_hash, clave_temporal, rol, activa,
+      zona_horaria, creada_en)
+      VALUES ('berta@example.org', 'Berta', 'x', 0, 'persona', 1, 'UTC', NOW(3))`.execute(db);
+    expect(await rows()).toMatchObject([{ vista_rutas: "lista" }, { vista_rutas: "lista" }]);
+  });
+
+  it("Los avatares se crean y se borran sin tocar las cuentas", async () => {
+    const { logger } = memoryLogger();
+    await migrateToLatest(db, realMigrations, logger);
+    await storeRoute();
+    const accounts = async () => (await sql<object>`SELECT * FROM cuentas`.execute(db)).rows;
+    const stored = await accounts();
+    const first = await schema();
+    await sql`INSERT INTO avatares (cuenta_id, datos, guardado_en) VALUES (1, 'x', NOW(3))`.execute(
+      db,
+    );
+
+    expect(await revertLast(db, realMigrations)).toBe("0013_crear_avatares");
+    expect(await accounts()).toEqual(stored);
+    await migrateToLatest(db, realMigrations, logger);
+    expect(await schema()).toEqual(first);
   });
 
   it("La clave de las etiquetas iguala mayúsculas y distingue acentos", async () => {

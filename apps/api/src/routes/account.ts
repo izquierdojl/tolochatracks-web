@@ -1,6 +1,9 @@
+import type { Response } from "express";
 import { z } from "zod";
-import { nameField, TIME_ZONES, timeZoneField } from "../accounts/fields.ts";
-import { ownAccountSchema, ownView } from "../accounts/model.ts";
+import { loadAvatar, removeAvatar, saveAvatar, avatarSavedAt } from "../accounts/avatar.ts";
+import { AVATAR_MAX_BYTES } from "../accounts/avatar-image.ts";
+import { nameField, ROUTE_VIEWS, TIME_ZONES, timeZoneField } from "../accounts/fields.ts";
+import { type Account, ownAccountSchema, ownView } from "../accounts/model.ts";
 import { changePassword, updateProfile } from "../accounts/self.ts";
 import type { AttemptLimiter } from "../auth/attempts.ts";
 import { setSessionCookie } from "../auth/cookie.ts";
@@ -15,13 +18,21 @@ const passwords = z.strictObject({
 const profile = z.strictObject({
   nombre: nameField.optional(),
   zonaHoraria: timeZoneField.optional(),
+  vistaRutas: z.enum(ROUTE_VIEWS).optional(),
 });
+
+const own = z.object({ cuenta: ownAccountSchema });
 
 /** Ninguna admite un identificador de cuenta: usan siempre el de la sesión. */
 export function accountRoutes(services: {
   db: Database;
   limiter: AttemptLimiter;
+  now: () => Date;
 }): RouteDefinition[] {
+  const { db, now } = services;
+  const sendAccount = async (res: Response, account: Account) => {
+    res.json({ cuenta: ownView(account, await avatarSavedAt(db, account.id)) });
+  };
   return [
     {
       method: "put",
@@ -43,16 +54,50 @@ export function accountRoutes(services: {
     {
       method: "patch",
       path: "/cuenta",
-      summary: "Cambiar el nombre y la zona horaria propios",
+      summary: "Cambiar el nombre, la zona horaria y la vista por defecto propios",
       access: "account",
       body: profile,
-      responses: {
-        200: { description: "Datos guardados", schema: z.object({ cuenta: ownAccountSchema }) },
-      },
+      responses: { 200: { description: "Datos guardados", schema: own } },
       handler: async ({ body, identity }, _req, res) => {
         const changes = body as z.infer<typeof profile>;
-        const account = await updateProfile(services.db, identity.account, changes);
-        res.json({ cuenta: ownView(account) });
+        const account = await updateProfile(db, identity.account, changes);
+        await sendAccount(res, account);
+      },
+    },
+    {
+      method: "get",
+      path: "/cuenta/avatar",
+      summary: "Consultar el avatar propio",
+      access: "account",
+      responses: { 200: { description: "La imagen", contentType: "image/jpeg" } },
+      handler: async ({ identity }, _req, res) => {
+        const data = await loadAvatar(db, identity.account.id);
+        res.setHeader("Content-Type", "image/jpeg");
+        res.setHeader("X-Content-Type-Options", "nosniff");
+        res.end(data);
+      },
+    },
+    {
+      method: "put",
+      path: "/cuenta/avatar",
+      summary: "Guardar el avatar propio: un JPEG de 256 × 256 sin metadatos",
+      access: "account",
+      rawBody: { limit: AVATAR_MAX_BYTES },
+      responses: { 200: { description: "Avatar guardado", schema: own } },
+      handler: async ({ body, identity }, _req, res) => {
+        await saveAvatar(db, identity.account.id, body as Buffer, now());
+        await sendAccount(res, identity.account);
+      },
+    },
+    {
+      method: "delete",
+      path: "/cuenta/avatar",
+      summary: "Quitar el avatar propio",
+      access: "account",
+      responses: { 200: { description: "Sin avatar, aunque no lo hubiera", schema: own } },
+      handler: async ({ identity }, _req, res) => {
+        await removeAvatar(db, identity.account.id);
+        await sendAccount(res, identity.account);
       },
     },
     {

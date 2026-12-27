@@ -6,6 +6,8 @@ export type Bool = ColumnType<number | boolean, boolean, boolean>;
 
 export type Role = "persona" | "administrador";
 
+export type RouteView = "lista" | "tarjetas" | "calendario";
+
 export interface AccountsTable {
   id: Generated<number>;
   correo: string;
@@ -19,6 +21,7 @@ export interface AccountsTable {
   zona_horaria: string;
   creada_en: Date;
   ultimo_acceso_en: Date | null;
+  vista_rutas: ColumnType<RouteView, RouteView | undefined, RouteView>;
 }
 
 export interface SessionsTable {
@@ -99,9 +102,16 @@ export interface RouteTagsTable {
   etiqueta_id: number;
 }
 
+export interface AvatarsTable {
+  cuenta_id: number;
+  datos: Buffer;
+  guardado_en: Date;
+}
+
 export interface Schema {
   cuentas: AccountsTable;
   sesiones: SessionsTable;
+  avatares: AvatarsTable;
   archivos: FilesTable;
   archivos_partes: FilePartsTable;
   rutas: RoutesTable;

@@ -1,7 +1,10 @@
 import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, reportAccessError } from "../api/client.ts";
 
-export interface Account {
+export type RouteView = "lista" | "tarjetas" | "calendario";
+
+/** Lo que tiene cualquier cuenta, propia o listada. */
+export interface AccountData {
   id: number;
   correo: string;
   nombre: string;
@@ -10,7 +13,20 @@ export interface Account {
   cambioPendiente: boolean;
 }
 
+/** La propia, con lo personal. */
+export interface Account extends AccountData {
+  vistaRutas: RouteView;
+  /** Cuándo se guardó el avatar, o nulo si no hay. */
+  avatarEn: string | null;
+}
+
 export const SESSION_KEY = ["session"] as const;
+
+/**
+ * Las mutaciones que devuelven la cuenta se envían de una en una, para que una
+ * respuesta antigua no pise a otra más nueva.
+ */
+export const ACCOUNT_SCOPE = { id: "account" };
 
 export function useSession() {
   const client = useQueryClient();

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { avatarSavedAt } from "../accounts/avatar.ts";
 import { EMAIL_MAX } from "../accounts/fields.ts";
 import { ownAccountSchema, ownView } from "../accounts/model.ts";
 import { clearSessionCookie, readSessionId, setSessionCookie } from "../auth/cookie.ts";
@@ -34,7 +35,7 @@ export function sessionRoutes(services: LoginServices): RouteDefinition[] {
           address: req.ip ?? "",
         });
         setSessionCookie(req, res, sessionId, mantener);
-        res.json({ cuenta: ownView(account) });
+        res.json({ cuenta: ownView(account, await avatarSavedAt(db, account.id)) });
       },
     },
     {
@@ -52,7 +53,9 @@ export function sessionRoutes(services: LoginServices): RouteDefinition[] {
         const id = readSessionId(req);
         const identity = id ? await findSession(db, id, now()) : undefined;
         res.set("Cache-Control", "no-store").json({
-          cuenta: identity ? ownView(identity.account) : null,
+          cuenta: identity
+            ? ownView(identity.account, await avatarSavedAt(db, identity.account.id))
+            : null,
         });
       },
     },

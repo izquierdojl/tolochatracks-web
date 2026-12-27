@@ -1,17 +1,17 @@
 import { lazy, Suspense } from "react";
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
+import { AboutRedirect } from "./auth/AboutRedirect.tsx";
 import { RequireSession } from "./auth/RequireSession.tsx";
 import { SessionWatcher } from "./auth/SessionWatcher.tsx";
 import { Layout } from "./components/Layout.tsx";
 import { Loading } from "./components/ui.tsx";
-import { AboutPage } from "./pages/AboutPage.tsx";
-import { AccountPage } from "./pages/AccountPage.tsx";
 import { AccountsPage } from "./pages/AccountsPage.tsx";
 import { ChangePasswordPage } from "./pages/ChangePasswordPage.tsx";
 import { HomePage } from "./pages/HomePage.tsx";
 import { ImportPage } from "./pages/ImportPage.tsx";
 import { LoginPage } from "./pages/LoginPage.tsx";
 import { NotFoundPage } from "./pages/NotFoundPage.tsx";
+import { SettingsPage } from "./pages/SettingsPage.tsx";
 import { TagsPage } from "./pages/TagsPage.tsx";
 import { TracksPage } from "./pages/TracksPage.tsx";
 import { TrashPage } from "./pages/TrashPage.tsx";
@@ -28,13 +28,15 @@ export function App() {
       <Routes>
         <Route element={<Layout />}>
           <Route path="/" element={<HomePage />} />
-          <Route path="/acerca" element={<AboutPage />} />
+          {/* Direcciones anteriores. */}
+          <Route path="/acerca" element={<AboutRedirect />} />
+          <Route path="/cuenta" element={<Navigate to="/configuracion" replace />} />
           <Route path="/acceso" element={<LoginPage />} />
           <Route element={<RequireSession level="session" />}>
             <Route path="/cambiar-clave" element={<ChangePasswordPage />} />
           </Route>
           <Route element={<RequireSession level="account" />}>
-            <Route path="/cuenta" element={<AccountPage />} />
+            <Route path="/configuracion" element={<SettingsPage />} />
             <Route path="/importar" element={<ImportPage />} />
             <Route path="/rutas" element={<TracksPage />} />
             <Route path="/etiquetas" element={<TagsPage />} />

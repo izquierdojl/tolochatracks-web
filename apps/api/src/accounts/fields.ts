@@ -2,6 +2,7 @@ import { z } from "zod";
 
 export const DEFAULT_TIME_ZONE = "Europe/Madrid";
 export const ROLES = ["persona", "administrador"] as const;
+export const ROUTE_VIEWS = ["lista", "tarjetas", "calendario"] as const;
 export const NAME_MAX = 80;
 export const EMAIL_MAX = 254;
 

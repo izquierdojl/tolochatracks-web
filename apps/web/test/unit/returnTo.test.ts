@@ -15,8 +15,8 @@ describe("Páginas privadas", () => {
   });
 
   it("conserva las direcciones de la propia web", () => {
-    expect(safeReturn("/cuenta?a=1#b", origin)).toBe("/cuenta?a=1#b");
-    expect(safeReturn(`${origin}/cuenta`, origin)).toBe("/cuenta");
+    expect(safeReturn("/configuracion?a=1#b", origin)).toBe("/configuracion?a=1#b");
+    expect(safeReturn(`${origin}/configuracion`, origin)).toBe("/configuracion");
     expect(safeReturn(null, origin)).toBe("/");
     expect(safeReturn("/acceso", origin)).toBe("/");
     expect(safeReturn("/?periodo=anual", origin)).toBe("/?periodo=anual");

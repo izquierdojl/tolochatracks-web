@@ -207,6 +207,67 @@ describe("Datos propios", () => {
     expect((await zones(otherCookie)).status).toBe(200);
   });
 
+  it("Cambiar la vista por defecto: no toca lo demás y se conserva en otro navegador", async () => {
+    const cookie = await t.signIn(EMAIL);
+    const before = await t.account(EMAIL);
+    expect((await t.login(EMAIL)).body.cuenta.vistaRutas).toBe("lista");
+
+    const res = await profile(cookie, { vistaRutas: "tarjetas" });
+
+    expect(res.status).toBe(200);
+    expect(res.body.cuenta).toMatchObject({ vistaRutas: "tarjetas", nombre: "Ana" });
+    expect((await t.login(EMAIL)).body.cuenta.vistaRutas).toBe("tarjetas");
+    expect(await t.account(EMAIL)).toMatchObject({
+      nombre: before!.nombre,
+      zona_horaria: before!.zona_horaria,
+    });
+  });
+
+  it.each(["anual", "Tarjetas", "", null])(
+    "Vista por defecto no válida (%o): 400 VALIDATION_ERROR y no cambia nada",
+    async (vistaRutas) => {
+      const cookie = await t.signIn(EMAIL);
+      const before = await t.account(EMAIL);
+
+      const res = await profile(cookie, { nombre: "Otra", vistaRutas });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe("VALIDATION_ERROR");
+      expect(await t.account(EMAIL)).toEqual(before);
+    },
+  );
+
+  it("Gestión sin avatar ni vista: listar, crear y cambiar no incluyen lo personal", async () => {
+    await t.seed({ email: "admin@example.org", role: "administrador" });
+    await profile(await t.signIn(EMAIL), { vistaRutas: "calendario" });
+    const admin = await t.signIn("admin@example.org");
+    const keys = [
+      "activa",
+      "cambioPendiente",
+      "correo",
+      "creadaEn",
+      "id",
+      "nombre",
+      "rol",
+      "ultimoAccesoEn",
+      "zonaHoraria",
+    ];
+
+    const listed = await request(t.server).get("/api/v1/cuentas").set("Cookie", admin);
+    const created = await request(t.server)
+      .post("/api/v1/cuentas")
+      .set("Cookie", admin)
+      .send({ correo: "carla@example.org", nombre: "Carla" });
+    const changed = await request(t.server)
+      .patch(`/api/v1/cuentas/${created.body.cuenta.id}`)
+      .set("Cookie", admin)
+      .send({ activa: false });
+
+    for (const account of [...listed.body.cuentas, created.body.cuenta, changed.body.cuenta]) {
+      expect(Object.keys(account).sort()).toEqual(keys);
+    }
+  });
+
   it("ofrece las zonas de la aplicación, con UTC", async () => {
     const res = await zones(await t.signIn(EMAIL));
 

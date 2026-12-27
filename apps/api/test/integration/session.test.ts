@@ -37,6 +37,8 @@ describe("Inicio de sesión", () => {
       rol: "persona",
       zonaHoraria: "Europe/Madrid",
       cambioPendiente: false,
+      vistaRutas: "lista",
+      avatarEn: null,
     });
     expect((await me(cookieOf(res))).body.cuenta.correo).toBe(EMAIL);
     expect((await t.account(EMAIL))?.ultimo_acceso_en).toEqual(t.now());

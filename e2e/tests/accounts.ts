@@ -31,9 +31,14 @@ async function apiAs(baseURL: string, email: string, password: string) {
 
 export async function createPerson(
   baseURL: string,
-  options: { name?: string; role?: "persona" | "administrador"; temporary?: boolean } = {},
+  options: {
+    name?: string;
+    email?: string;
+    role?: "persona" | "administrador";
+    temporary?: boolean;
+  } = {},
 ): Promise<Person> {
-  const email = uniqueEmail();
+  const email = options.email ?? uniqueEmail();
   const name = options.name ?? `Persona ${email.slice(8, 16)}`;
   const admin = await apiAs(baseURL, testAdmin.email, testAdmin.password);
   const created = await admin.post("/api/v1/cuentas", {
@@ -53,6 +58,15 @@ export async function createPerson(
   return { email, name, password: PASSWORD };
 }
 
+/** El control de la cabecera que abre lo personal. */
+export const userMenu = (page: Page) =>
+  page.getByRole("banner").getByRole("button", { name: /^Menú de usuario/ });
+
+export async function signOut(page: Page) {
+  await userMenu(page).click();
+  await page.getByRole("button", { name: "Cerrar sesión" }).click();
+}
+
 /** Rellena y envía el formulario de la pantalla de acceso, ya abierta. */
 export async function fillLogin(page: Page, email: string, password: string) {
   await page.getByLabel("Correo").fill(email);
@@ -63,5 +77,5 @@ export async function fillLogin(page: Page, email: string, password: string) {
 export async function signIn(page: Page, person: { email: string; password: string }) {
   await page.goto("/acceso");
   await fillLogin(page, person.email, person.password);
-  await expect(page.getByRole("button", { name: "Cerrar sesión" })).toBeVisible();
+  await expect(userMenu(page)).toBeVisible();
 }

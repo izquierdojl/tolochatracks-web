@@ -4,8 +4,10 @@ import {
   fillLogin,
   PASSWORD,
   signIn,
+  signOut,
   testAdmin,
   uniqueEmail,
+  userMenu,
 } from "./accounts.ts";
 import { expect, test } from "./fixtures.ts";
 
@@ -22,13 +24,13 @@ test.describe("Páginas privadas", () => {
   }) => {
     const person = await createPerson(baseURL!);
 
-    await page.goto("/cuenta");
+    await page.goto("/configuracion");
     await expect(heading(page, "Entrar")).toBeVisible();
     await expect(page.getByText("Tu sesión ha caducado")).toHaveCount(0);
     await fillLogin(page, person.email, person.password);
 
-    await expect(page).toHaveURL(/\/cuenta$/);
-    await expect(heading(page, "Mi cuenta")).toBeVisible();
+    await expect(page).toHaveURL(/\/configuracion$/);
+    await expect(heading(page, "Configuración")).toBeVisible();
   });
 
   test("Entrar sin destino: desde la portada se va al panel", async ({ page, baseURL }) => {
@@ -61,21 +63,20 @@ test.describe("Páginas privadas", () => {
     await expect(page).toHaveURL(`${baseURL}/`);
   });
 
-  test("sin sesión se ven la portada, «Acerca de», el acceso y la página inexistente", async ({
+  test("sin sesión se ven la portada, el acceso y la página inexistente", async ({
     page,
   }) => {
     for (const [path, title] of [
       ["/", "Archiva y analiza tus rutas"],
-      ["/acerca", "Acerca de TolochaTracks"],
       ["/acceso", "Entrar"],
       ["/no-existe", "Página no encontrada"],
     ] as const) {
       await page.goto(path);
       await expect(heading(page, title)).toBeVisible();
       await expect(page.getByRole("banner").getByRole("link", { name: "Entrar" })).toBeVisible();
-      await expect(nav(page).getByRole("link", { name: "Mi cuenta" })).toHaveCount(0);
+      await expect(userMenu(page)).toHaveCount(0);
     }
-    for (const path of ["/cambiar-clave", "/administracion/cuentas"]) {
+    for (const path of ["/cambiar-clave", "/configuracion", "/administracion/cuentas"]) {
       await page.goto(path);
       await expect(heading(page, "Entrar")).toBeVisible();
     }
@@ -90,8 +91,8 @@ test.describe("Sesión caducada", () => {
   }) => {
     const person = await createPerson(baseURL!);
     await signIn(page, person);
-    await page.goto("/cuenta");
-    await expect(heading(page, "Mi cuenta")).toBeVisible();
+    await page.goto("/configuracion");
+    await expect(heading(page, "Configuración")).toBeVisible();
     await context.clearCookies();
 
     await page.getByRole("button", { name: "Guardar datos" }).click();
@@ -100,8 +101,8 @@ test.describe("Sesión caducada", () => {
     await expect(page.getByText("Tu sesión ha caducado")).toBeVisible();
     await expect(page.getByText(person.email)).toHaveCount(0);
     await fillLogin(page, person.email, person.password);
-    await expect(heading(page, "Mi cuenta")).toBeVisible();
-    await expect(page).toHaveURL(/\/cuenta$/);
+    await expect(heading(page, "Configuración")).toBeVisible();
+    await expect(page).toHaveURL(/\/configuracion$/);
   });
 
   test("Cambio de cuenta: la segunda persona no ve en ningún momento datos de la primera", async ({
@@ -130,12 +131,13 @@ test.describe("Sesión caducada", () => {
     }, [first.email, first.name]);
     await fillLogin(page, second.email, second.password);
     await expect(heading(page, "Sin permiso")).toBeVisible();
-    await nav(page).getByRole("link", { name: "Mi cuenta" }).click();
+    await userMenu(page).click();
+    await page.getByRole("link", { name: "Configuración" }).click();
     await expect(page.getByLabel("Nombre")).toHaveValue(second.name);
     expect(await page.evaluate(() => "seen" in window)).toBe(false);
 
     // Y al cerrar la sesión desde la cabecera.
-    await page.getByRole("button", { name: "Cerrar sesión" }).click();
+    await signOut(page);
     await expect(page.getByRole("banner").getByRole("link", { name: "Entrar" })).toBeVisible();
     await signIn(page, first);
     await expect(page.getByRole("banner")).not.toContainText(second.name);
@@ -150,9 +152,13 @@ test.describe("Navegación según la cuenta", () => {
     const person = await createPerson(baseURL!);
     await signIn(page, person);
 
-    await expect(page.getByRole("banner")).toContainText(person.name);
-    await expect(nav(page).getByRole("link", { name: "Mi cuenta" })).toBeVisible();
-    await expect(nav(page).getByRole("link", { name: "Cuentas" })).toHaveCount(0);
+    await userMenu(page).click();
+    const banner = page.getByRole("banner");
+    await expect(banner).toContainText(person.name);
+    await expect(banner).toContainText(person.email);
+    await expect(page.getByRole("link", { name: "Configuración" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Cerrar sesión" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Cuentas" })).toHaveCount(0);
     await page.goto("/administracion/cuentas");
     await expect(page.getByText("No tienes permiso para ver esta página.")).toBeVisible();
   });
@@ -160,7 +166,9 @@ test.describe("Navegación según la cuenta", () => {
   test("Administrador: ve el enlace y accede a la gestión de cuentas", async ({ page }) => {
     await signIn(page, testAdmin);
 
-    await nav(page).getByRole("link", { name: "Cuentas" }).click();
+    await expect(nav(page).getByRole("link", { name: "Cuentas" })).toHaveCount(0);
+    await userMenu(page).click();
+    await page.getByRole("link", { name: "Cuentas" }).click();
 
     await expect(heading(page, "Gestión de cuentas")).toBeVisible();
     await expect(item(page, testAdmin.email)).toBeVisible();
@@ -181,14 +189,19 @@ test.describe("Navegación según la cuenta", () => {
       await expect(locator).toBeInViewport({ ratio: 1 });
     };
 
-    for (const path of ["/", "/acerca", "/cuenta", "/administracion/cuentas"]) {
+    for (const path of ["/", "/rutas", "/configuracion", "/administracion/cuentas"]) {
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-      for (const name of ["Inicio", "Acerca de", "Mi cuenta", "Cuentas"]) {
-        await inside(nav(page).getByRole("link", { name }));
+      for (const name of ["Inicio", "Rutas", "Importar"]) {
+        await inside(nav(page).getByRole("link", { name, exact: true }));
+      }
+      await userMenu(page).click();
+      for (const name of ["Configuración", "Cuentas"]) {
+        await inside(page.getByRole("banner").getByRole("link", { name }));
       }
       await inside(page.getByRole("button", { name: "Cerrar sesión" }));
       expect(await hasHorizontalScroll(page), path).toBe(false);
+      await page.keyboard.press("Escape");
     }
     for (const name of ["Cambiar correo", "Quitar administrador", "Desactivar", "Eliminar"]) {
       await inside(item(page, testAdmin.email).getByRole("button", { name }));
@@ -231,21 +244,21 @@ test.describe("Pantalla de acceso", () => {
     baseURL,
   }) => {
     const person = await createPerson(baseURL!, { temporary: true });
-    await page.goto("/cuenta");
+    await page.goto("/configuracion");
     await fillLogin(page, person.email, person.password);
 
     await expect(heading(page, "Elige una contraseña nueva")).toBeVisible();
-    for (const path of ["/cuenta", "/administracion/cuentas"]) {
+    for (const path of ["/configuracion", "/administracion/cuentas"]) {
       await page.goto(path);
       await expect(heading(page, "Elige una contraseña nueva")).toBeVisible();
     }
-    await page.goto("/cambiar-clave?volver=%2Fcuenta");
+    await page.goto("/cambiar-clave?volver=%2Fconfiguracion");
     await page.getByLabel("Contraseña actual").fill(person.password);
     await page.getByLabel("Contraseña nueva").fill(PASSWORD);
     await page.getByRole("button", { name: "Cambiar contraseña" }).click();
 
-    await expect(heading(page, "Mi cuenta")).toBeVisible();
-    await expect(page).toHaveURL(/\/cuenta$/);
+    await expect(heading(page, "Configuración")).toBeVisible();
+    await expect(page).toHaveURL(/\/configuracion$/);
   });
 
   test("Conexión sin cifrar: explica el motivo y remite a la guía", async ({ page }) => {
@@ -391,16 +404,17 @@ test.describe("Gestión de cuentas en la web", () => {
   });
 });
 
-test.describe("Página de la cuenta propia", () => {
+test.describe("Página de configuración", () => {
   test("Guardar los datos: confirma y la navegación muestra el nombre sin recargar", async ({
     page,
     baseURL,
   }) => {
     const person = await createPerson(baseURL!);
     await signIn(page, person);
-    await nav(page).getByRole("link", { name: "Mi cuenta" }).click();
+    await userMenu(page).click();
+    await page.getByRole("link", { name: "Configuración" }).click();
     await page.evaluate(() => Object.assign(window, { sinRecargar: true }));
-    await expect(page.getByText(person.email)).toBeVisible();
+    await expect(page.getByRole("main").getByText(person.email)).toBeVisible();
     await expect(page.getByRole("textbox", { name: "Correo" })).toHaveCount(0);
 
     await page.getByLabel("Nombre").fill("Ana del Pinar");
@@ -408,13 +422,14 @@ test.describe("Página de la cuenta propia", () => {
     await page.getByRole("button", { name: "Guardar datos" }).click();
 
     await expect(page.getByRole("status")).toHaveText("Cambios guardados.");
+    await expect(userMenu(page)).toHaveAccessibleName("Menú de usuario: Ana del Pinar");
     await expect(page.getByRole("banner")).toContainText("Ana del Pinar");
     expect(await page.evaluate(() => "sinRecargar" in window)).toBe(true);
     await page.reload();
     await expect(page.getByLabel("Zona horaria")).toHaveValue("Atlantic/Canary");
   });
 
-  test("Uso con teclado de los formularios: acceso, cuenta y gestión con el foco visible", async ({
+  test("Uso con teclado de los formularios: acceso, configuración y gestión con el foco visible", async ({
     page,
     baseURL,
   }) => {
@@ -446,10 +461,10 @@ test.describe("Página de la cuenta propia", () => {
     await tabTo(page.getByLabel("Mantener la sesión iniciada"));
     await page.keyboard.press("Space");
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("button", { name: "Cerrar sesión" })).toBeVisible();
+    await expect(userMenu(page)).toBeVisible();
 
-    // Cuenta propia, con un error asociado a su campo.
-    await page.goto("/cuenta");
+    // Configuración, con un error asociado a su campo.
+    await page.goto("/configuracion");
     await type(page.getByLabel("Nombre"), " ");
     await page.keyboard.press("Enter");
     await expect(page.getByLabel("Nombre")).toHaveAccessibleDescription("No puede estar vacío");
@@ -466,6 +481,24 @@ test.describe("Página de la cuenta propia", () => {
     await type(page.getByLabel("Contraseña nueva"), "carrascas-en-la-umbria");
     await page.keyboard.press("Enter");
     await expect(page.getByRole("status").filter({ hasText: "Contraseña" })).toBeVisible();
+    // La vista por defecto y el avatar.
+    await page.goto("/configuracion");
+    await tabTo(page.getByRole("radio", { name: "Lista" }));
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByRole("radio", { name: "Tarjetas" })).toBeChecked();
+    await expect(page.getByRole("status")).toHaveText("Vista guardada.");
+    // Se escucha desde antes de cargar: si no, Chromium puede perder el selector.
+    const chooser = page.waitForEvent("filechooser");
+    await page.goto("/configuracion");
+    await tabTo(page.getByRole("button", { name: "Elegir foto" }));
+    const picture = await page.screenshot({ clip: { x: 0, y: 0, width: 300, height: 300 } });
+    await page.keyboard.press("Enter");
+    await (await chooser).setFiles({ name: "foto.png", mimeType: "image/png", buffer: picture });
+    await expect(page.getByRole("status")).toHaveText("Avatar guardado.");
+    await tabTo(page.getByRole("button", { name: "Quitar" }));
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("status")).toHaveText("Avatar quitado.");
+    await expect(page.getByRole("button", { name: "Elegir foto" })).toBeFocused();
 
     // Gestión: alta y eliminación.
     await page.goto("/administracion/cuentas");

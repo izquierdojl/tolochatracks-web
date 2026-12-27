@@ -17,6 +17,7 @@ Seguimiento de lo que queda por hacer y de las decisiones que lo condicionan. Ac
 | 4 | `historial-y-detalle` | Consultar y descargar rutas | Archivado el 27/12/2026 |
 | 5 | `edicion-y-papelera` | Editar, etiquetar, borrar y restaurar rutas | Archivado el 27/12/2026 |
 | 6 | `panel-estadisticas` | Panel de estadísticas, calendario anual y récords | Archivado el 27/12/2026 |
+| 7 | `configuracion-y-tarjetas` | Vista de tarjetas, vista por defecto, menú de usuario, «Configuración» y avatar | Archivado el 27/12/2026 |
 
 ### 2. `cuentas-y-acceso`
 
@@ -68,6 +69,16 @@ Archivado el 27/12/2026. Las specs vigentes describen lo construido; la propuest
 - [x] Reparto por actividad y filtro por etiqueta.
 - [x] Récords de distancia, tiempo activo y desnivel positivo.
 
+### 7. `configuracion-y-tarjetas`
+
+Archivado el 27/12/2026. Las specs vigentes describen lo construido; la propuesta y sus decisiones están en [`openspec/changes/archive/2026-12-27-configuracion-y-tarjetas`](../openspec/changes/archive/2026-12-27-configuracion-y-tarjetas/proposal.md).
+
+- [x] Vista de tarjetas en el historial, con las mismas funciones que la lista.
+- [x] Vista por defecto del historial, guardada en la cuenta.
+- [x] «Mi cuenta» pasa a «Configuración», y «Acerca de» pasa a ser una sección suya.
+- [x] Menú de usuario con «Configuración», «Cuentas» y «Cerrar sesión».
+- [x] Avatar propio, recortado y preparado en el navegador.
+
 ## Mejoras técnicas pendientes
 
 Proceden de la verificación de `base-proyecto-y-ci`. Ninguna es crítica.
@@ -104,6 +115,8 @@ Proceden de la verificación de `base-proyecto-y-ci`. Ninguna es crítica.
 | 27/12/2026 | Las descargas en GPX y JSON incluyen nombre, notas y etiquetas. La web avisa de que se comparten las notas. |
 | 27/12/2026 | La purga de la papelera corre al arrancar y cada hora. Una ruta deja de ser accesible a los 30 días, aunque no se haya purgado. |
 | 27/12/2026 | Con `panel-estadisticas`, al entrar sin destino se irá al panel. Sustituye a la decisión de ir al historial, vigente hasta entonces. |
+| 27/12/2026 | Con dos rutas, la papelera pide confirmación en tarjetas, como en la lista. «Deshacer» solo aparece con una. |
+| 27/12/2026 | El avatar solo lo ve su dueño y se guarda en MariaDB. La comprobación del JPEG la hace el servidor, sin decodificar la imagen. |
 
 ## Fuera de la primera versión
 

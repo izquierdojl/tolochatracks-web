@@ -52,7 +52,7 @@ export function createApp(options: AppOptions): Express {
     }),
     ...docsRoutes(options.version, () => routes),
     ...sessionRoutes({ db, limiter, now }),
-    ...accountRoutes({ db, limiter }),
+    ...accountRoutes({ db, limiter, now }),
     ...accountsRoutes({ db, now }),
     ...importRoutes({ db, now }),
     ...trackRoutes({ db, now }),
