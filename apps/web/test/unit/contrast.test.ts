@@ -45,4 +45,30 @@ describe("Accesibilidad básica", () => {
       }
     },
   );
+
+  it.each(["light", "dark"] as const)(
+    "Contraste: el recorrido y sus marcas del tema %s se distinguen del fondo y del borde",
+    (theme) => {
+      const colors = variables(theme);
+      for (const mark of ["route", "route-start", "route-end"]) {
+        // El texto de «Inicio» y «Fin» usa el color del borde sobre el de la marca.
+        const minimum = mark === "route" ? 3 : 4.5;
+        for (const background of ["surface", "surface-raised", "route-edge"]) {
+          const ratio = contrast(colors.get(mark)!, colors.get(background)!);
+          expect(ratio, `${mark} sobre ${background}`).toBeGreaterThanOrEqual(minimum);
+        }
+      }
+    },
+  );
+});
+
+describe("Panel accesible", () => {
+  // La barra del reparto se dibuja sobre su carril.
+  it.each(["light", "dark"] as const)(
+    "Contraste: la barra del reparto del tema %s se distingue de su carril",
+    (theme) => {
+      const colors = variables(theme);
+      expect(contrast(colors.get("route")!, colors.get("line")!)).toBeGreaterThanOrEqual(3);
+    },
+  );
 });

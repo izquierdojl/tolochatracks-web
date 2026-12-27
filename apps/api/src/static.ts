@@ -1,5 +1,5 @@
 import express, { Router } from "express";
-import { extname, join, resolve } from "node:path";
+import { extname, resolve } from "node:path";
 
 /** Sirve la web compilada. Se monta después de `/api`, que nunca llega aquí. */
 export function webRouter(staticDir: string): Router {
@@ -12,7 +12,7 @@ export function webRouter(staticDir: string): Router {
       next();
       return;
     }
-    res.sendFile(join(root, "index.html"));
+    res.sendFile("index.html", { root });
   });
   return router;
 }

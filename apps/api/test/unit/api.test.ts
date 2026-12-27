@@ -1,6 +1,7 @@
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { openApiPath } from "../../src/openapi.ts";
+import type { RouteDefinition } from "../../src/routes/define.ts";
 import { memoryLogger, probeRoutes, testApp } from "../helpers.ts";
 
 const app = testApp({ extraRoutes: probeRoutes });
@@ -35,6 +36,11 @@ describe("Formato de error único", () => {
       "age",
       "name",
     ]);
+    expect(res.body.error.details).toContainEqual({ field: "age", message: "Es obligatorio" });
+    expect(res.body.error.details).toContainEqual({
+      field: "name",
+      message: "No puede estar vacío",
+    });
   });
 
   it("JSON mal formado: 400 INVALID_JSON", async () => {
@@ -45,6 +51,23 @@ describe("Formato de error único", () => {
 
     expect(res.status).toBe(400);
     expect(res.body.error).toMatchObject({ code: "INVALID_JSON", details: [] });
+  });
+
+  it("Dirección mal codificada: 400 BAD_REQUEST", async () => {
+    const probe: RouteDefinition = {
+      method: "get",
+      path: "/probe/:id",
+      summary: "Prueba de parámetros",
+      access: "public",
+      responses: {},
+      handler: (_input, _req, res) => {
+        res.status(204).end();
+      },
+    };
+    const res = await request(testApp({ extraRoutes: [probe] })).get("/api/v1/probe/%ZZ");
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatchObject({ code: "BAD_REQUEST", details: [] });
   });
 
   it("Error inesperado: 500 INTERNAL_ERROR sin trazas, consultas ni configuración", async () => {

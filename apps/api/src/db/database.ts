@@ -1,10 +1,9 @@
 import { Kysely, MysqlDialect, sql } from "kysely";
 import { createPool } from "mysql2";
 import type { Config } from "../config.ts";
+import type { Schema } from "./schema.ts";
 
-// Sin tablas de negocio todavía: cada cambio añadirá los tipos de las suyas.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type Database = Kysely<any>;
+export type Database = Kysely<Schema>;
 
 export function createDatabase(db: Config["db"]): Database {
   const pool = createPool({
@@ -23,7 +22,7 @@ export function createDatabase(db: Config["db"]): Database {
   pool.on("connection", (connection) => {
     connection.query("SET time_zone = '+00:00'");
   });
-  return new Kysely({ dialect: new MysqlDialect({ pool }) });
+  return new Kysely<Schema>({ dialect: new MysqlDialect({ pool }) });
 }
 
 export async function pingDatabase(db: Database): Promise<void> {

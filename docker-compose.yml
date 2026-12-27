@@ -16,6 +16,11 @@ services:
       DB_NAME: tolochatracks
       DB_USER: tolochatracks
       DB_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD en el archivo .env}
+      # Solo hacen falta sin cuentas: Compose no puede saberlo y no las exige.
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      ALLOW_INSECURE_HTTP: ${ALLOW_INSECURE_HTTP:-false}
 
   db:
     image: mariadb:12.3

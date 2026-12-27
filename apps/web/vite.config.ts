@@ -5,6 +5,9 @@ import { defineConfig } from "vite";
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
-    proxy: { "/api": process.env.API_URL ?? "http://localhost:3000" },
+    proxy: {
+      // La API compara el origen con `Host`: el proxy tiene que conservarlo.
+      "/api": { target: process.env.API_URL ?? "http://localhost:3000", changeOrigin: false },
+    },
   },
 });

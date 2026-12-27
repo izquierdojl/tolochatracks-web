@@ -46,6 +46,7 @@ export function docsRoutes(version: string, allRoutes: () => RouteDefinition[]):
       method: "get",
       path: "/openapi.json",
       summary: "Descripción OpenAPI de la API",
+      access: "public",
       responses: { 200: { description: "Documento OpenAPI 3.1" } },
       handler: (_input, _req, res) => {
         res.json(buildOpenApi(version, allRoutes()));
@@ -55,6 +56,7 @@ export function docsRoutes(version: string, allRoutes: () => RouteDefinition[]):
       method: "get",
       path: "/docs",
       summary: "Página de consulta de la API",
+      access: "public",
       responses: { 200: { description: "Página HTML", contentType: "text/html" } },
       handler: (_input, _req, res) => {
         res.set("Content-Security-Policy", contentSecurityPolicy).type("html").send(page);
@@ -64,6 +66,7 @@ export function docsRoutes(version: string, allRoutes: () => RouteDefinition[]):
       method: "get",
       path: "/docs/init.js",
       summary: "Arranque de la página de consulta",
+      access: "public",
       responses: { 200: { description: "Programa", contentType: "text/javascript" } },
       handler: (_input, _req, res) => {
         res.type("js").send(init);

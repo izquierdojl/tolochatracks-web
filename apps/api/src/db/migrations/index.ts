@@ -1,7 +1,30 @@
 import type { Migration } from "kysely/migration";
+import { crearCuentas } from "./0001_crear_cuentas.ts";
+import { crearSesiones } from "./0002_crear_sesiones.ts";
+import { crearArchivos } from "./0003_crear_archivos.ts";
+import { crearArchivosPartes } from "./0004_crear_archivos_partes.ts";
+import { crearRutas } from "./0005_crear_rutas.ts";
+import { anadirMiniatura } from "./0006_anadir_miniatura.ts";
+import { anadirActividadCorregida } from "./0007_anadir_actividad_corregida.ts";
+import { anadirNotas } from "./0008_anadir_notas.ts";
+import { anadirEliminada } from "./0009_anadir_eliminada.ts";
+import { crearEtiquetas } from "./0010_crear_etiquetas.ts";
+import { crearRutasEtiquetas } from "./0011_crear_rutas_etiquetas.ts";
 
 /**
  * Registro de migraciones, aplicadas por orden alfabético de su nombre.
  * Cómo escribirlas: docs/desarrollo.md.
  */
-export const migrations: Record<string, Migration> = {};
+export const migrations: Record<string, Migration> = {
+  "0001_crear_cuentas": crearCuentas,
+  "0002_crear_sesiones": crearSesiones,
+  "0003_crear_archivos": crearArchivos,
+  "0004_crear_archivos_partes": crearArchivosPartes,
+  "0005_crear_rutas": crearRutas,
+  "0006_anadir_miniatura": anadirMiniatura,
+  "0007_anadir_actividad_corregida": anadirActividadCorregida,
+  "0008_anadir_notas": anadirNotas,
+  "0009_anadir_eliminada": anadirEliminada,
+  "0010_crear_etiquetas": crearEtiquetas,
+  "0011_crear_rutas_etiquetas": crearRutasEtiquetas,
+};

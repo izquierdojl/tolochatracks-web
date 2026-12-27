@@ -51,4 +51,44 @@ describe("Espera a la base de datos", () => {
       expect((failure as Error).message + lines.join()).not.toContain("s3creta");
     },
   );
+
+  it.each([
+    ["ER_ACCESS_DENIED_ERROR", "rechaza el usuario o la contraseña"],
+    ["ER_DBACCESS_DENIED_ERROR", "no tiene permiso sobre la base de datos"],
+    ["ER_BAD_DB_ERROR", "la base de datos no existe"],
+    ["ECONNREFUSED", "nada atiende"],
+    ["ENOTFOUND", "no se encuentra el servidor"],
+    ["ER_OTRO", "código ER_OTRO"],
+  ])("MariaDB rechaza la conexión (%s): el registro y el error dicen por qué", async (code, text) => {
+    const { logger, lines } = memoryLogger();
+    const ping = () => Promise.reject(Object.assign(new Error("Access denied s3creta"), { code }));
+    const waiting = waitForDatabase({ ...target, ping, logger }).catch((e: unknown) => e);
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    const failure = (await waiting) as Error;
+
+    expect(failure.message).toContain(text);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain(text);
+    expect(failure.message + lines.join()).not.toContain("s3creta");
+  });
+
+  it.each([
+    ["entre dos intentos", () => Promise.reject(new Error("ECONNREFUSED"))],
+    ["durante un intento", () => new Promise<void>(() => {})],
+  ])("se cancela al momento %s, sin dejar temporizadores", async (_case, ping) => {
+    const abort = new AbortController();
+    const waiting = waitForDatabase({
+      ...target,
+      ping,
+      logger: memoryLogger().logger,
+      signal: abort.signal,
+    }).catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(500);
+
+    abort.abort();
+
+    expect(await waiting).toBe(abort.signal.reason);
+    expect(vi.getTimerCount()).toBe(0);
+  });
 });

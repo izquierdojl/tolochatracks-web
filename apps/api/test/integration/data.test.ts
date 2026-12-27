@@ -1,4 +1,4 @@
-import { sql } from "kysely";
+import { type Generated, sql } from "kysely";
 import { createConnection } from "mysql2/promise";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDatabase, type Database, pingDatabase } from "../../src/db/database.ts";
@@ -6,6 +6,11 @@ import { migrateToLatest } from "../../src/db/migrator.ts";
 import { memoryLogger } from "../helpers.ts";
 import { server, type TemporaryDatabase, temporaryDatabase } from "./helpers.ts";
 import { testMigrations } from "./migrations.fixtures.ts";
+
+type Notes = {
+  notas: { id: Generated<number>; texto: string; instante: Date | null };
+};
+const notes = (database: Database) => database.withTables<Notes>();
 
 let temp: TemporaryDatabase;
 let db: Database;
@@ -31,9 +36,9 @@ describe("Texto y fechas sin pérdida", () => {
 
   it("Texto con acentos y emojis: se lee exactamente lo guardado", async () => {
     const texto = "Peñarroya ⛰️🌲";
-    await db.insertInto("notas").values({ texto }).execute();
+    await notes(db).insertInto("notas").values({ texto, instante: null }).execute();
 
-    const row = await db.selectFrom("notas").select("texto").where("texto", "=", texto)
+    const row = await notes(db).selectFrom("notas").select("texto").where("texto", "=", texto)
       .executeTakeFirstOrThrow();
 
     expect(row.texto).toBe(texto);
@@ -47,9 +52,9 @@ describe("Texto y fechas sin pérdida", () => {
     const other = createDatabase(temp.config.db);
     try {
       const instante = new Date("2026-03-29T01:30:00.123Z");
-      await other.insertInto("notas").values({ texto: "utc", instante }).execute();
+      await notes(other).insertInto("notas").values({ texto: "utc", instante }).execute();
 
-      const row = await other
+      const row = await notes(other)
         .selectFrom("notas")
         .select(["instante", sql<string>`CAST(instante AS CHAR)`.as("stored")])
         .where("texto", "=", "utc")

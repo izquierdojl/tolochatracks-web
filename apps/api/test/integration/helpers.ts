@@ -9,6 +9,9 @@ export const server = {
   password: process.env.TEST_DB_PASSWORD ?? "test",
 };
 
+/** Administrador ficticio que crea `start` en una base de datos vacía. */
+export const testAdmin = { email: "admin@example.org", password: "pinos-de-tolocha-2026" };
+
 async function admin(statement: string): Promise<void> {
   const connection = await createConnection(server);
   try {
@@ -29,6 +32,8 @@ export async function temporaryDatabase() {
     DB_NAME: name,
     DB_USER: server.user,
     DB_PASSWORD: server.password,
+    ADMIN_EMAIL: testAdmin.email,
+    ADMIN_PASSWORD: testAdmin.password,
   });
   return {
     name,

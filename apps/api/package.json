@@ -1,6 +1,6 @@
 {
   "name": "@tolochatracks/api",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "API de TolochaTracks-web",
@@ -14,6 +14,7 @@
     "express": "^5.3.0",
     "kysely": "^0.29.10",
     "mysql2": "^3.27.0",
+    "saxes": "^6.0.0",
     "swagger-ui-dist": "^5.36.0",
     "zod": "^4.6.7"
   },

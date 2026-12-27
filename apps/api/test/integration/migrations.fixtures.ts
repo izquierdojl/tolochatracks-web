@@ -1,9 +1,12 @@
 import { sql } from "kysely";
 import type { Migrations } from "../../src/db/migrator.ts";
 
-/** Migraciones que solo existen en los tests, con un cambio de esquema cada una. */
+/**
+ * Migraciones que solo existen en los tests, con un cambio de esquema cada una.
+ * Su numeración las deja después de las reales.
+ */
 export const testMigrations: Migrations = {
-  "0001_crear_notas": {
+  "9001_crear_notas": {
     up: async (db) => {
       await db.schema
         .createTable("notas")
@@ -16,7 +19,7 @@ export const testMigrations: Migrations = {
       await db.schema.dropTable("notas").execute();
     },
   },
-  "0002_indice_instante": {
+  "9002_indice_instante": {
     up: async (db) => {
       await db.schema.createIndex("notas_instante").on("notas").column("instante").execute();
     },

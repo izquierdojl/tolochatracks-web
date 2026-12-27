@@ -8,12 +8,21 @@ import { createServer } from "node:net";
 import { networkInterfaces, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import assert from "node:assert/strict";
+import { gpx } from "../apps/api/test/fixtures/tracks.ts";
 
 const root = resolve(import.meta.dirname, "..");
 const id = randomBytes(4).toString("hex");
 const image = process.env.SMOKE_IMAGE ?? `tolochatracks-smoke:${id}`;
 const work = mkdtempSync(join(tmpdir(), "tt-smoke-"));
-const passwords = { app: `app-${randomBytes(12).toString("hex")}`, root: `root-${randomBytes(12).toString("hex")}` };
+const passwords = {
+  app: `app-${randomBytes(12).toString("hex")}`,
+  root: `root-${randomBytes(12).toString("hex")}`,
+  admin: `admin-${randomBytes(12).toString("hex")}`,
+  /** La que elige el administrador antes de importar. */
+  chosen: `elegida-${randomBytes(12).toString("hex")}`,
+};
+/** El correo del comando de recuperación que aparece en la guía. */
+const adminEmail = "admin@example.org";
 const projects: NodeJS.ProcessEnv[] = [];
 
 /** Entorno limpio: las variables de quien ejecuta no deben influir en Compose. */
@@ -43,7 +52,7 @@ async function freePort(): Promise<number> {
   return port;
 }
 
-/** Como la persona que instala: copia el ejemplo y define las contraseñas. */
+/** Como la persona que instala: copia el ejemplo y define lo necesario. */
 async function project(suffix: string, values: Record<string, string>) {
   const port = await freePort();
   const settings = { APP_PORT: String(port), TOLOCHATRACKS_IMAGE: image, ...values };
@@ -60,7 +69,7 @@ async function project(suffix: string, values: Record<string, string>) {
     COMPOSE_ENV_FILES: envFile,
   };
   projects.push(env);
-  return { env, url: `http://127.0.0.1:${port}`, port };
+  return { env, url: `http://127.0.0.1:${port}`, port, envFile };
 }
 
 const up = (env: NodeJS.ProcessEnv) => compose(env, "up", "-d", "--wait", "--no-build");
@@ -85,6 +94,42 @@ function noSecrets(env: NodeJS.ProcessEnv) {
   for (const secret of Object.values(passwords)) assert.ok(!output.includes(secret), "Hay una contraseña en los registros");
 }
 
+/** Entra como lo haría la web y devuelve el estado y la cuenta. */
+async function signIn(url: string, password: string) {
+  const send = () =>
+    fetch(`${url}/api/v1/sesion`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: url },
+      body: JSON.stringify({ correo: adminEmail, clave: password }),
+    });
+  // Tras recrear el contenedor puede quedar abierta una conexión con el anterior.
+  const response = await send().catch(send);
+  const body = (await response.json()) as { cuenta?: { rol: string; cambioPendiente: boolean } };
+  return { status: response.status, account: body.cuenta };
+}
+
+/** Operación con sesión, como la haría la web. */
+async function send(url: string, password: string, path: string, init: RequestInit = {}) {
+  const login = await fetch(`${url}/api/v1/sesion`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: url },
+    body: JSON.stringify({ correo: adminEmail, clave: password }),
+  });
+  assert.equal(login.status, 200);
+  const cookie = login.headers.getSetCookie()[0]!.split(";")[0]!;
+  return fetch(`${url}/api/v1${path}`, {
+    ...init,
+    headers: { ...(init.headers as Record<string, string>), Cookie: cookie, Origin: url },
+  });
+}
+
+/** Una ruta ficticia cuyo original no cabe en una sola parte ni comprimido. */
+const fictitiousRoute = () =>
+  Buffer.from(gpx().replace("<trk>", `<!--${randomBytes(2 * 1024 * 1024).toString("base64")}--><trk>`));
+
+const storedFiles = (env: NodeJS.ProcessEnv) =>
+  sql(env, "SELECT archivo_id, numero, SHA2(datos, 256) FROM archivos_partes ORDER BY 1, 2");
+
 const step = (name: string) => console.log(`- ${name}`);
 
 async function main() {
@@ -106,7 +151,18 @@ async function main() {
     assert.equal(containers, "", "No debía crearse ningún contenedor");
   }
 
-  const values = { DB_PASSWORD: passwords.app, DB_ROOT_PASSWORD: passwords.root };
+  const database = { DB_PASSWORD: passwords.app, DB_ROOT_PASSWORD: passwords.root };
+  const values = { ...database, ADMIN_EMAIL: adminEmail, ADMIN_PASSWORD: passwords.admin };
+
+  step("Falta el primer administrador");
+  const unmanaged = await project("sin-admin", database);
+  const failed = run("docker", ["compose", "up", "-d", "--wait", "--wait-timeout", "60", "--no-build"], unmanaged.env);
+  assert.notEqual(failed.status, 0, "La aplicación no debía quedar saludable");
+  const complaint = logs(unmanaged.env);
+  assert.match(complaint, /ADMIN_EMAIL/);
+  assert.match(complaint, /ADMIN_PASSWORD/);
+  compose(unmanaged.env, "down", "-v");
+
   const first = await project("uno", values);
 
   step("Primera instalación");
@@ -117,6 +173,10 @@ async function main() {
   assert.match(await (await fetch(first.url)).text(), /<title>TolochaTracks<\/title>/);
   const appId = compose(first.env, "ps", "-q", "app");
   assert.equal(must("docker", ["inspect", "-f", "{{.State.Health.Status}}", appId]), "healthy");
+  const entered = await signIn(first.url, passwords.admin);
+  assert.equal(entered.status, 200);
+  assert.equal(entered.account?.rol, "administrador");
+  assert.equal(entered.account?.cambioPendiente, true);
 
   step("Puertos publicados");
   const published = (service: string) => {
@@ -147,6 +207,94 @@ async function main() {
   up(first.env);
   assert.equal(read(first.env), "Peñarroya ⛰️🌲");
 
+  step("Administrador retirado de la configuración");
+  const without = readFileSync(first.envFile, "utf8").replace(/^ADMIN_(EMAIL|PASSWORD)=.*$/gm, "");
+  writeFileSync(first.envFile, without);
+  up(first.env);
+  assert.equal((await signIn(first.url, passwords.admin)).status, 200);
+
+  step("Recuperar un administrador");
+  const recovery = must("sh", ["-euc", documented("recuperacion")], first.env);
+  const temporary = recovery.match(/Contraseña temporal: (\S+)/)?.[1];
+  assert.ok(temporary, "El comando no ha mostrado la contraseña temporal");
+  const recovered = await signIn(first.url, temporary);
+  assert.equal(recovered.status, 200);
+  assert.equal(recovered.account?.cambioPendiente, true);
+  assert.ok(!logs(first.env).includes(temporary), "La contraseña temporal está en los registros");
+
+  step("Importar una ruta");
+  const changed = await send(first.url, temporary, "/cuenta/clave", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ actual: temporary, nueva: passwords.chosen }),
+  });
+  assert.equal(changed.status, 204);
+  const original = fictitiousRoute();
+  const imported = await send(first.url, passwords.chosen, "/importaciones", {
+    method: "POST",
+    headers: { "Content-Type": "application/octet-stream" },
+    body: original,
+  });
+  assert.equal(imported.status, 200);
+  const [result] = ((await imported.json()) as { resultados: { estado: string; ruta: { id: number } }[] })
+    .resultados;
+  assert.equal(result?.estado, "importada");
+  const statistics = async (url: string) => {
+    const response = await send(url, passwords.chosen, `/rutas/${result.ruta.id}/estadisticas`);
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  const files = storedFiles(first.env);
+  assert.ok(files.split("\n").length > 2, "El original debía ocupar varias partes");
+
+  step("Listar la ruta y descargar su original");
+  const listed = await send(first.url, passwords.chosen, "/rutas");
+  assert.equal(listed.status, 200);
+  const history = (await listed.json()) as { rutas: { id: number }[]; totales: { rutas: number } };
+  assert.deepEqual(history.rutas.map((route) => route.id), [result.ruta.id]);
+  assert.equal(history.totales.rutas, 1);
+  const download = await send(first.url, passwords.chosen, `/rutas/${result.ruta.id}/original`);
+  assert.equal(download.status, 200);
+  assert.match(download.headers.get("Content-Disposition") ?? "", /^attachment; filename="[^"]+_original\.gpx"/);
+  assert.ok(Buffer.from(await download.arrayBuffer()).equals(original), "El original descargado no es el subido");
+
+  step("Estadísticas y récords");
+  // La ruta ficticia del archivo es del 1 de mayo de 2026.
+  const overview = await send(first.url, passwords.chosen, "/estadisticas?periodo=anual&fecha=2026-05-01");
+  assert.equal(overview.status, 200);
+  const year = (await overview.json()) as { totales: { rutas: number; distanciaMetros: number }; tramos: unknown[] };
+  assert.equal(year.totales.rutas, 1);
+  assert.ok(year.totales.distanciaMetros > 0);
+  assert.equal(year.tramos.length, 12);
+  const best = await send(first.url, passwords.chosen, "/estadisticas/records");
+  assert.equal(best.status, 200);
+  const records = (await best.json()) as { distancia: { ruta: { id: number } } | null };
+  assert.equal(records.distancia?.ruta.id, result.ruta.id);
+
+  step("Editar la ruta, enviarla a la papelera y restaurarla");
+  const write = async (method: string, path: string, body: object) =>
+    send(first.url, passwords.chosen, path, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  const route = `/rutas/${result.ruta.id}`;
+  const edited = await write("PATCH", route, { nombre: "Peñarroya ⛰️", notas: "Ficticia", etiquetas: ["Monte"] });
+  assert.equal(edited.status, 200);
+  const count = async () => {
+    const response = await send(first.url, passwords.chosen, `/rutas?texto=${encodeURIComponent("peñarroya")}`);
+    assert.equal(response.status, 200);
+    return ((await response.json()) as { totales: { rutas: number } }).totales.rutas;
+  };
+  assert.equal((await write("POST", "/rutas/papelera", { rutas: [result.ruta.id] })).status, 204);
+  assert.equal(await count(), 0);
+  assert.equal((await send(first.url, passwords.chosen, `${route}/estadisticas`)).status, 404);
+  assert.equal((await write("POST", "/papelera/restaurar", { rutas: [result.ruta.id] })).status, 204);
+  assert.equal(await count(), 1);
+  const figures = (await statistics(first.url)) as { ruta: { nombre: string; notas: string } };
+  assert.equal(figures.ruta.nombre, "Peñarroya ⛰️");
+  assert.equal(figures.ruta.notas, "Ficticia");
+
   step("Copia y restauración");
   must("sh", ["-euc", documented("copia")], first.env);
   const second = await project("dos", values);
@@ -154,6 +302,8 @@ async function main() {
   must("sh", ["-euc", documented("restauracion")], second.env);
   assert.equal(read(second.env), "Peñarroya ⛰️🌲");
   assert.equal((await fetch(`${second.url}/api/v1/health`)).status, 200);
+  assert.deepEqual(await statistics(second.url), figures);
+  assert.equal(storedFiles(second.env), files);
 
   step("Parada con una petición en curso");
   const container = compose(first.env, "ps", "-q", "app");
@@ -170,6 +320,18 @@ async function main() {
   assert.equal(must("docker", ["inspect", "-f", "{{.State.ExitCode}}", container]), "0");
   noSecrets(first.env);
   compose(first.env, "unpause", "db");
+
+  step("Parada durante el arranque");
+  compose(first.env, "stop", "db");
+  compose(first.env, "up", "-d", "--no-build", "--no-deps", "app");
+  for (let i = 0; !must("docker", ["logs", "--since", "10s", container]).includes("Esperando a MariaDB"); i++) {
+    assert.ok(i < 40, "La aplicación no llegó a esperar a MariaDB");
+    await new Promise((done) => setTimeout(done, 250));
+  }
+  const waiting = Date.now();
+  must("docker", ["stop", "-t", "10", container]);
+  assert.ok(Date.now() - waiting < 10_000, "La parada ha tardado 10 segundos o más");
+  assert.equal(must("docker", ["inspect", "-f", "{{.State.ExitCode}}", container]), "0");
 
   console.log("Comprobación de humo correcta.");
 }
