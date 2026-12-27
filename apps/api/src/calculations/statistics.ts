@@ -1,7 +1,14 @@
 // `calcularEstadisticas` de la app 0.13.3. Funciones puras, sin base de datos ni HTTP.
 import { progress, type Step } from "./progress.ts";
 import { type Series, series } from "./series.ts";
-import { metersPerMinute, type Split, type SplitConfig, splits } from "./splits.ts";
+import {
+  metersPerMinute,
+  type Split,
+  type SplitConfig,
+  splitLimit,
+  splits,
+  tooManyMinutes,
+} from "./splits.ts";
 import { accumulate, type Totals, validPoints } from "./summary.ts";
 import { type Activity, millis, type TrackPoint } from "./types.ts";
 
@@ -30,8 +37,14 @@ export interface Summary extends Totals {
 export interface Statistics {
   summary: Summary;
   splits: Split[];
+  splitsOmitted: boolean;
+  /** En metros o segundos, si se han omitido y alguno cabe. */
+  suggestedStep: number | null;
   metersPerMinute: number[];
+  minutesOmitted: boolean;
   series: Series;
+  /** Los puntos que cuentan: el `index` de cada muestra apunta a ellos. */
+  points: TrackPoint[];
 }
 
 const average = (meters: number, micros: number) =>
@@ -76,10 +89,16 @@ export const summarize = (data: RouteData): Summary => summaryAndSteps(data).sum
 
 export function calculate(data: RouteData, config: SplitConfig): Statistics {
   const { summary, steps } = summaryAndSteps(data);
+  const limit = splitLimit(steps, config);
+  const minutesOmitted = tooManyMinutes(steps);
   return {
     summary,
-    splits: splits(steps, config),
-    metersPerMinute: metersPerMinute(steps),
+    splits: limit.omitted ? [] : splits(steps, config),
+    splitsOmitted: limit.omitted,
+    suggestedStep: limit.suggestedStep,
+    metersPerMinute: minutesOmitted ? [] : metersPerMinute(steps),
+    minutesOmitted,
     series: series(steps),
+    points: steps.map((step) => step.point),
   };
 }

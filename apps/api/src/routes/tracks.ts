@@ -1,16 +1,21 @@
 import { z } from "zod";
+import type { Sample } from "../calculations/series.ts";
 import { DISTANCE_STEPS, TIME_STEPS } from "../calculations/splits.ts";
 import { ACTIVITIES, millis } from "../calculations/types.ts";
 import type { Database } from "../db/database.ts";
-import { routeStatistics } from "../tracks/statistics.ts";
+import { calendar } from "../tracks/calendar.ts";
+import { dayRange } from "../tracks/dates.ts";
+import { decodeCursor, listRoutes } from "../tracks/list.ts";
+import { MAX_PATH_POINTS } from "../tracks/path.ts";
+import { routePath, routeStatistics } from "../tracks/statistics.ts";
 import type { RouteDefinition } from "./define.ts";
 
-const params = z.object({ id: z.coerce.number().int().min(1).max(4_294_967_295) });
+export const routeParams = z.object({ id: z.coerce.number().int().min(1).max(4_294_967_295) });
 
 const DEFAULT_STEP = { distancia: 1000, tiempo: 300 };
 const STEPS = { distancia: DISTANCE_STEPS, tiempo: TIME_STEPS };
 
-const query = z
+const statisticsQuery = z
   .object({
     modo: z.enum(["distancia", "tiempo"]).default("distancia"),
     paso: z.coerce.number().int().optional(),
@@ -25,13 +30,104 @@ const query = z
     });
   });
 
+const activity = z.enum(ACTIVITIES).optional();
+
+/** Los años que admite la base de datos. */
+const year = (text: string) => Number(text.slice(0, 4)) >= 1000;
+const day = z.iso.date({ abort: true }).refine(year, "El año no es válido");
+
+const listQuery = z
+  .object({
+    actividad: activity,
+    desde: day.optional(),
+    hasta: day.optional(),
+    cursor: z
+      .string()
+      .refine((text) => decodeCursor(text) !== undefined, "La referencia de página no es válida")
+      .optional(),
+  })
+  .superRefine(({ desde, hasta }, context) => {
+    if (desde === undefined || hasta === undefined || desde <= hasta) return;
+    context.addIssue({
+      code: "custom",
+      path: ["hasta"],
+      message: "No puede ser anterior a la fecha inicial",
+    });
+  });
+
+const calendarQuery = z.object({
+  mes: z
+    .string()
+    .regex(/^\d{4}-(0[1-9]|1[0-2])$/, {
+      error: "Debe ser un mes con el formato AAAA-MM",
+      abort: true,
+    })
+    .refine(year, "El año no es válido")
+    .optional(),
+  actividad: activity,
+});
+
 const value = z.number().nullable();
-const samples = z.array(z.object({ x: z.number(), y: z.number() }));
-const response = z.object({
+
+const totalsSchema = z.object({
+  rutas: z.number().int(),
+  distanciaMetros: z.number(),
+  tiempoActivoSegundos: z.number(),
+  desnivelPositivoMetros: z.number(),
+});
+
+const listResponse = z.object({
+  rutas: z.array(
+    z.object({
+      id: z.number().int(),
+      nombre: z.string().nullable(),
+      actividad: z.enum(ACTIVITIES),
+      inicio: z.iso.datetime(),
+      distanciaMetros: z.number(),
+      tiempoActivoSegundos: z.number(),
+      velocidadMediaTotal: value,
+      desnivelPositivoMetros: z.number(),
+      miniatura: z
+        .array(z.number().int())
+        .nullable()
+        .describe("Forma del recorrido: x e y alternas, de 0 a 1000"),
+    }),
+  ),
+  siguiente: z.string().nullable().describe("Referencia para pedir la página siguiente"),
+  totales: totalsSchema,
+});
+
+const calendarResponse = z.object({
+  mes: z.string(),
+  dias: z.array(
+    z.object({
+      fecha: z.iso.date(),
+      rutas: z.number().int(),
+      actividades: z.array(z.enum(ACTIVITIES)),
+      distanciaMetros: z.number(),
+    }),
+  ),
+  totales: totalsSchema,
+});
+
+const coordinates = z.tuple([z.number(), z.number()]).describe("Latitud y longitud");
+const pathResponse = z.object({
+  tramos: z
+    .array(z.array(coordinates))
+    .describe(`Como máximo ${MAX_PATH_POINTS} puntos entre todos`),
+  inicio: coordinates.nullable(),
+  fin: coordinates.nullable(),
+});
+
+const samples = z.array(
+  z.object({ x: z.number(), y: z.number(), lat: z.number(), lon: z.number() }),
+);
+const statisticsResponse = z.object({
   ruta: z.object({
     id: z.number().int(),
     nombre: z.string().nullable(),
     actividad: z.enum(ACTIVITIES),
+    origen: z.enum(["json", "gpx"]),
     inicio: z.iso.datetime(),
     fin: z.iso.datetime(),
   }),
@@ -61,7 +157,10 @@ const response = z.object({
       destacado: z.enum(["masRapido", "masLento"]).nullable(),
     }),
   ),
+  parcialesOmitidos: z.boolean(),
+  pasoSugerido: z.number().int().nullable(),
   porMinuto: z.array(z.object({ minuto: z.number().int(), metros: z.number() })),
+  porMinutoOmitido: z.boolean(),
   series: z.object({
     distancia: samples.describe("x: segundos; y: metros"),
     velocidad: samples.describe("x: metros; y: m/s"),
@@ -73,12 +172,16 @@ const response = z.object({
 
 type Statistics = Awaited<ReturnType<typeof routeStatistics>>;
 
-function view({ route, summary, splits, metersPerMinute, series }: Statistics) {
+function view(statistics: Statistics) {
+  const { route, summary, splits, metersPerMinute, series, points } = statistics;
+  const located = (list: Sample[]) =>
+    list.map(({ x, y, index }) => ({ x, y, lat: points[index]!.lat, lon: points[index]!.lon }));
   return {
     ruta: {
       id: route.id,
       nombre: route.nombre,
       actividad: route.actividad,
+      origen: route.origen,
       inicio: route.inicio.toISOString(),
       fin: route.fin.toISOString(),
     },
@@ -106,35 +209,83 @@ function view({ route, summary, splits, metersPerMinute, series }: Statistics) {
       completo: split.complete,
       destacado: split.highlight,
     })),
+    parcialesOmitidos: statistics.splitsOmitted,
+    pasoSugerido: statistics.suggestedStep,
     porMinuto: metersPerMinute.map((metros, minuto) => ({ minuto, metros })),
+    porMinutoOmitido: statistics.minutesOmitted,
     series: {
-      distancia: series.distance,
-      velocidad: series.speed,
-      velocidadTiempo: series.speedByTime,
-      altitud: series.altitude,
-      altitudTiempo: series.altitudeByTime,
+      distancia: located(series.distance),
+      velocidad: located(series.speed),
+      velocidadTiempo: located(series.speedByTime),
+      altitud: located(series.altitude),
+      altitudTiempo: located(series.altitudeByTime),
     },
   };
 }
 
-export function trackRoutes({ db }: { db: Database }): RouteDefinition[] {
+export function trackRoutes({ db, now }: { db: Database; now: () => Date }): RouteDefinition[] {
   return [
+    {
+      method: "get",
+      path: "/rutas",
+      summary: "Rutas propias, de la más reciente a la más antigua, con sus totales",
+      access: "account",
+      query: listQuery,
+      responses: {
+        200: { description: "Una página de 25 rutas como máximo", schema: listResponse },
+      },
+      handler: async ({ query, identity }, _req, res) => {
+        const { actividad, desde, hasta, cursor } = query as z.infer<typeof listQuery>;
+        const { id, timeZone } = identity.account;
+        const filter = { activity: actividad, range: dayRange(desde, hasta, timeZone) };
+        const after = cursor === undefined ? undefined : decodeCursor(cursor);
+        res.json(await listRoutes(db, id, filter, after));
+      },
+    },
+    {
+      method: "get",
+      path: "/rutas/calendario",
+      summary: "Días de un mes con rutas propias",
+      access: "account",
+      query: calendarQuery,
+      responses: {
+        200: { description: "Días en la zona horaria de la cuenta", schema: calendarResponse },
+      },
+      handler: async ({ query, identity }, _req, res) => {
+        const { mes, actividad } = query as z.infer<typeof calendarQuery>;
+        const { id, timeZone } = identity.account;
+        const request = { month: mes, activity: actividad, timeZone, now: now() };
+        res.json(await calendar(db, id, request));
+      },
+    },
+    {
+      method: "get",
+      path: "/rutas/:id/trazado",
+      summary: "Recorrido simplificado de una ruta propia, por tramos",
+      access: "account",
+      params: routeParams,
+      responses: { 200: { description: "Coordenadas para dibujarlo", schema: pathResponse } },
+      handler: async ({ params, identity }, _req, res) => {
+        const { id } = params as z.infer<typeof routeParams>;
+        res.json(await routePath(db, identity.account.id, id));
+      },
+    },
     {
       method: "get",
       path: "/rutas/:id/estadisticas",
       summary: "Cifras de una ruta propia: resumen, parciales y series",
       access: "account",
-      params,
-      query,
+      params: routeParams,
+      query: statisticsQuery,
       responses: {
         200: {
           description: "Cifras en metros, segundos y metros por segundo",
-          schema: response,
+          schema: statisticsResponse,
         },
       },
-      handler: async ({ params: path, query: input, identity }, _req, res) => {
-        const { id } = path as z.infer<typeof params>;
-        const { modo, paso } = input as z.infer<typeof query>;
+      handler: async ({ params, query, identity }, _req, res) => {
+        const { id } = params as z.infer<typeof routeParams>;
+        const { modo, paso } = query as z.infer<typeof statisticsQuery>;
         const config = { mode: modo, step: paso ?? DEFAULT_STEP[modo] };
         res.json(view(await routeStatistics(db, identity.account.id, id, config)));
       },

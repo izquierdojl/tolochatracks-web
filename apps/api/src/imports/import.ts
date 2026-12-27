@@ -1,8 +1,10 @@
 // Importa un archivo en una cuenta: todo o nada.
 import { CALCULATION_VERSION, summarize, type Summary } from "../calculations/statistics.ts";
+import { validPoints } from "../calculations/summary.ts";
 import { type Activity, millis } from "../calculations/types.ts";
 import type { Database } from "../db/database.ts";
 import { AppError } from "../errors.ts";
+import { thumbnail } from "../tracks/thumbnail.ts";
 import { encodeTrace } from "../tracks/trace.ts";
 import { parseFile } from "./file.ts";
 import { deleteUnusedFile, pack, type PackedFile, saveFile } from "./files.ts";
@@ -43,6 +45,7 @@ interface Prepared {
   data: ImportedRoute;
   summary: Summary;
   trace: PackedFile;
+  thumbnail: string | null;
 }
 
 const notFound = () => new AppError(404, "NOT_FOUND", "La ruta no existe");
@@ -82,7 +85,7 @@ const storedView = (stored: StoredRoute): RouteView => ({
 const toDate = (micros: number) => new Date(millis(micros));
 
 /** Las columnas que proceden del archivo, salvo el nombre. */
-function columns(origin: Origin, { data, summary }: Prepared) {
+function columns(origin: Origin, { data, summary, thumbnail }: Prepared) {
   const { first, last, firstAt, lastAt } = extremes(data);
   return {
     origen: origin,
@@ -110,15 +113,18 @@ function columns(origin: Origin, { data, summary }: Prepared) {
     puntos: data.points.length,
     puntos_validos: summary.validPoints,
     calculo_version: CALCULATION_VERSION,
+    miniatura: thumbnail,
   };
 }
 
 async function prepare({ route }: ParsedRoute): Promise<Prepared | undefined> {
   if (!route) return undefined;
+  const shape = thumbnail(validPoints(route.points, route.activity));
   return {
     data: route,
     summary: summarize(route),
     trace: await pack(encodeTrace(route)),
+    thumbnail: shape && JSON.stringify(shape),
   };
 }
 

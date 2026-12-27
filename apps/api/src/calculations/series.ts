@@ -6,6 +6,8 @@ import { millis } from "./types.ts";
 export interface Sample {
   x: number;
   y: number;
+  /** Posición, entre los puntos que cuentan, del que procede. */
+  index: number;
 }
 
 export interface Series {
@@ -66,8 +68,8 @@ function speedSeries(steps: Step[]) {
           : distance / elapsed;
     }
     smoothed = smoothed === null ? speed : smoothed + (speed - smoothed) * 0.35;
-    byDistance.push({ x: current.distance, y: smoothed });
-    byTime.push({ x: seconds(current.time), y: smoothed });
+    byDistance.push({ x: current.distance, y: smoothed, index: i });
+    byTime.push({ x: seconds(current.time), y: smoothed, index: i });
   }
   return { byDistance, byTime };
 }
@@ -76,12 +78,12 @@ function altitudeSeries(steps: Step[]) {
   const byDistance: Sample[] = [];
   const byTime: Sample[] = [];
   let smoothed: number | null = null;
-  for (const step of steps) {
+  for (const [index, step] of steps.entries()) {
     const altitude = step.point.altitude;
     if (altitude === null) continue;
     smoothed = smoothed === null ? altitude : smoothed + (altitude - smoothed) * 0.25;
-    byDistance.push({ x: step.distance, y: smoothed });
-    byTime.push({ x: seconds(step.time), y: smoothed });
+    byDistance.push({ x: step.distance, y: smoothed, index });
+    byTime.push({ x: seconds(step.time), y: smoothed, index });
   }
   return { byDistance, byTime };
 }
@@ -90,8 +92,11 @@ export function series(steps: Step[]): Series {
   if (steps.length < 2) {
     return { distance: [], speed: [], speedByTime: [], altitude: [], altitudeByTime: [] };
   }
-  const distance: Sample[] = [{ x: 0, y: 0 }];
-  for (const step of steps) distance.push({ x: seconds(step.time), y: step.distance });
+  // La muestra en 0 que añade la app es del primer punto.
+  const distance: Sample[] = [{ x: 0, y: 0, index: 0 }];
+  for (const [index, step] of steps.entries()) {
+    distance.push({ x: seconds(step.time), y: step.distance, index });
+  }
   const speed = speedSeries(steps);
   const altitude = altitudeSeries(steps);
   return {

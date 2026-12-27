@@ -29,6 +29,7 @@ describe("Consulta de las cifras", () => {
       id,
       nombre: null,
       actividad: "correr",
+      origen: "json",
       inicio: "2026-05-01T08:00:00.000Z",
       fin: "2026-05-01T08:30:00.000Z",
     });

@@ -1,8 +1,8 @@
 import { type ChangeEvent, useEffect, useState, useSyncExternalStore } from "react";
+import { Link } from "react-router-dom";
 import { api } from "../api/client.ts";
 import { useSession } from "../auth/session.ts";
 import { control, primaryButton, secondaryButton } from "../components/ui.tsx";
-import { formatDateTime, formatDistance, formatDuration } from "../import/format.ts";
 import {
   ImportQueue,
   isBusy,
@@ -12,6 +12,8 @@ import {
   progressText,
   type Upload,
 } from "../import/queue.ts";
+import { ACTIVITY_LABELS } from "../tracks/activities.ts";
+import { formatDateTime, formatDistance, formatDuration } from "../tracks/format.ts";
 
 const UPLOAD_TIMEOUT_MS = 5 * 60_000;
 
@@ -27,14 +29,6 @@ const STATES = {
   reemplazada: "Reemplazada",
   repetida: "Repetida, omitida",
   rechazada: "Rechazada",
-};
-
-const ACTIVITIES = {
-  correr: "Correr",
-  caminar: "Caminar",
-  senderismo: "Senderismo",
-  bicicleta: "Bicicleta",
-  otras: "Otras",
 };
 
 /** El botón pulsado desaparece: el foco pasa a su resultado y no se pierde. */
@@ -61,7 +55,7 @@ function Result({
         <dl className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm">
           {[
             ["Fecha", formatDateTime(ruta.inicio, timeZone)],
-            ["Actividad", ACTIVITIES[ruta.actividad]],
+            ["Actividad", ACTIVITY_LABELS[ruta.actividad]],
             ["Distancia", formatDistance(ruta.distanciaMetros)],
             ["Tiempo activo", formatDuration(ruta.tiempoActivoSegundos)],
           ].map(([term, value]) => (
@@ -71,6 +65,13 @@ function Result({
             </div>
           ))}
         </dl>
+      )}
+      {estado !== "rechazada" && ruta && (
+        <p className="mt-1 text-sm">
+          <Link to={`/rutas/${ruta.id}`} className="text-brand underline">
+            Ver la ruta
+          </Link>
+        </p>
       )}
       {result.motivo && <p className="mt-1 text-sm">{result.motivo.mensaje}</p>}
       {result.avisos.map((notice) => (

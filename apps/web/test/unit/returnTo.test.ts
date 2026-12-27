@@ -10,14 +10,15 @@ describe("Páginas privadas", () => {
     "/\\otro.example",
     "/.//otro.example",
     "javascript:alert(1)",
-  ])("Destino externo: %s lleva a la portada", (value) => {
-    expect(safeReturn(value, origin)).toBe("/");
+  ])("Destino externo: %s lleva al historial", (value) => {
+    expect(safeReturn(value, origin)).toBe("/rutas");
   });
 
   it("conserva las direcciones de la propia web", () => {
     expect(safeReturn("/cuenta?a=1#b", origin)).toBe("/cuenta?a=1#b");
     expect(safeReturn(`${origin}/cuenta`, origin)).toBe("/cuenta");
-    expect(safeReturn(null, origin)).toBe("/");
-    expect(safeReturn("/acceso", origin)).toBe("/");
+    expect(safeReturn(null, origin)).toBe("/rutas");
+    expect(safeReturn("/acceso", origin)).toBe("/rutas");
+    expect(safeReturn("/", origin)).toBe("/");
   });
 });

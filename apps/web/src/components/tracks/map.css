@@ -1,0 +1,61 @@
+/* Leaflet con las variables del tema. */
+.track-map.leaflet-container {
+  background: var(--surface);
+  font-family: var(--font-sans);
+}
+
+.track-map .route-edge {
+  stroke: var(--route-edge);
+}
+
+.track-map .route-line {
+  stroke: var(--route);
+}
+
+.track-map .route-position {
+  stroke: var(--route-edge);
+  stroke-width: 3;
+  fill: var(--brand);
+  fill-opacity: 1;
+}
+
+.route-marker {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  white-space: nowrap;
+  border: 2px solid var(--route-edge);
+  border-radius: 999px;
+  padding: 0.1rem 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--route-edge);
+}
+
+.route-marker svg {
+  width: 0.7rem;
+  height: 0.7rem;
+  fill: currentColor;
+}
+
+.route-marker-start {
+  background: var(--route-start);
+  transform: translate(-50%, -100%);
+}
+
+.route-marker-end {
+  background: var(--route-end);
+  transform: translate(-50%, 0);
+}
+
+.track-map .leaflet-bar a,
+.track-map .leaflet-control-attribution,
+.track-map .leaflet-control-attribution a {
+  background: var(--surface-raised);
+  color: var(--foreground);
+}
+
+.track-map .leaflet-bar a {
+  border-bottom-color: var(--line-strong);
+}

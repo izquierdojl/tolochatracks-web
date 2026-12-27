@@ -4,7 +4,9 @@ Aplicación libre y autoalojada, con API y web, para archivar, consultar y anali
 
 ## Estado
 
-En construcción. Están la base (API documentada, web con la identidad y los temas, MariaDB, migraciones reversibles e imagen Docker) las cuentas (primer administrador, acceso con sesión, gestión de cuentas y datos propios) y la importación de rutas en JSON de TolochaTracks y GPX, desde la web o la API, con las mismas cifras que la app. **Todavía no se puede consultar el historial desde la web, ni hay mapas ni gráficas.**
+En construcción. Están la base (API documentada, web con la identidad y los temas, MariaDB, migraciones reversibles e imagen Docker), las cuentas (primer administrador, acceso con sesión, gestión de cuentas y datos propios), la importación de rutas en JSON de TolochaTracks y GPX, y el historial: lista y calendario, detalle de cada ruta con mapa, cifras, gráficas y parciales, y descarga en GPX, JSON o el archivo original. Las cifras son las mismas que en la app. **Todavía no se pueden editar ni borrar rutas, ni hay panel de estadísticas.**
+
+El fondo de los mapas lo sirven proveedores externos y se puede desactivar; la [guía de instalación](docs/instalacion.md#mapas-y-privacidad) explica qué reciben.
 
 ## Instalación
 

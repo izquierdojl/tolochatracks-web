@@ -148,7 +148,7 @@ Los ejes convierten a kilómetros, minutos y km/h al mostrar.
 - El detalle se carga aparte (`React.lazy`), para que Leaflet y Recharts no pesen en las demás páginas.
 - La lista usa `useInfiniteQuery`. La caché de TanStack Query conserva las páginas al volver del detalle, y ya se vacía al cambiar de cuenta.
 - Al cambiar de parciales se mantienen los datos anteriores hasta que llegan los nuevos.
-- El calendario es una tabla, con un botón en cada día con rutas y su descripción completa como nombre accesible. A 360 píxeles muestra los iconos y la distancia sin unidad.
+- El calendario es una tabla, con un botón en cada día con rutas y su descripción completa como nombre accesible. En pantallas estrechas muestra los iconos y la distancia siempre en kilómetros, sin unidad y con una nota que lo indica: mezclar metros y kilómetros sin unidad sería ambiguo.
 - `safeReturn` devuelve `/rutas` cuando no hay destino válido.
 
 ### 12. Pruebas

@@ -51,17 +51,16 @@ const REQUIREMENTS: Record<Exclude<Access, "public">, string> = {
 function operation(route: RouteDefinition): JsonObject {
   const responses: JsonObject = {};
   for (const [status, spec] of Object.entries(route.responses)) {
-    const contentType = spec.contentType ?? "application/json";
+    const contentTypes = [spec.contentType ?? "application/json"].flat();
+    // Un archivo, a diferencia de un JSON de la API, no tiene un esquema propio.
+    const fallback = spec.contentType ? { type: "string", format: "binary" } : {};
+    const media = { schema: spec.schema ? jsonSchema(spec.schema, "output") : fallback };
     responses[status] = {
       description: spec.description,
       // Un 204 no lleva cuerpo.
       ...(status === "204"
         ? {}
-        : {
-            content: {
-              [contentType]: { schema: spec.schema ? jsonSchema(spec.schema, "output") : {} },
-            },
-          }),
+        : { content: Object.fromEntries(contentTypes.map((type) => [type, media])) }),
     };
   }
   responses.default = {

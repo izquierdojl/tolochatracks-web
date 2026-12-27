@@ -25,6 +25,7 @@ export function Layout() {
     ...links,
     ...(account
       ? [
+          { to: "/rutas", label: "Rutas" },
           { to: "/importar", label: "Importar" },
           { to: "/cuenta", label: "Mi cuenta" },
         ]

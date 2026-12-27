@@ -1,6 +1,7 @@
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { gpx, gpxFile, jsonFile, line } from "../../apps/api/test/fixtures/tracks.ts";
 import { createPerson, signIn } from "./accounts.ts";
+import { expect, test } from "./fixtures.ts";
 
 const json = (name = "ruta.json", buffer = jsonFile()) => ({
   name,
@@ -33,7 +34,7 @@ const UPLOADS = "**/api/v1/importaciones*";
 /** Cuenta nueva, con la sesión iniciada y la página abierta. */
 async function open(page: Page, baseURL: string) {
   await signIn(page, await createPerson(baseURL));
-  await page.getByRole("link", { name: "Importar" }).click();
+  await page.getByRole("link", { name: "Importar", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Importar" })).toBeVisible();
 }
 
@@ -148,11 +149,11 @@ test.describe("Página de importación", () => {
 
 test.describe("Resultado de la importación", () => {
   test("Ruta importada: fecha en la zona de la cuenta, actividad, distancia y tiempo", async ({
-    browser,
+    newContext,
     baseURL,
   }) => {
     // El navegador está en otra zona: manda la de la cuenta, Europe/Madrid.
-    const context = await browser.newContext({ baseURL, timezoneId: "America/Mexico_City" });
+    const context = await newContext({ timezoneId: "America/Mexico_City" });
     const page = await context.newPage();
     await open(page, baseURL!);
 
@@ -170,7 +171,6 @@ test.describe("Resultado de la importación", () => {
         text,
       );
     }
-    await context.close();
   });
 
   test("Ruta rechazada: el motivo en español junto al nombre del archivo", async ({
@@ -408,8 +408,10 @@ test.describe("Importación accesible", () => {
     await expect(status(page)).toContainText("Terminado");
     await page.route(UPLOADS, (route) => route.abort(), { times: 1 });
 
-    await tabTo(page, (e) => e.type === "file");
+    // Antes de recorrer la página: Playwright tarda en interceptar el selector y, si
+    // se pulsa Intro enseguida, el navegador abre el suyo y lo cancela.
     const chooser = page.waitForEvent("filechooser");
+    await tabTo(page, (e) => e.type === "file");
     await page.keyboard.press("Enter");
     await (await chooser).setFiles([other(1), json()]);
     await expect(status(page)).toContainText("Terminado");
