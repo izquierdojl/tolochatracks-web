@@ -1,0 +1,282 @@
+# importacion-rutas Specification
+
+## Purpose
+
+Permite a cada persona archivar en su cuenta las rutas GPS de la app TolochaTracks y de otros programas, sin perder datos, sin duplicados y sin que nadie más acceda a ellas.
+
+## Requirements
+
+### Requirement: Importar un archivo
+
+La API SHALL importar en la cuenta de la sesión un archivo JSON de TolochaTracks o GPX por petición, y SHALL devolver un resultado por cada ruta que contenga: importada, reemplazada, repetida o rechazada. El formato SHALL reconocerse por el contenido.
+
+#### Scenario: JSON de la app
+
+- **WHEN** se envía un JSON exportado por la app con una ruta terminada
+- **THEN** la ruta queda guardada en la cuenta y la respuesta la da por importada, con su identificador, inicio, actividad, distancia y tiempo activo
+
+#### Scenario: GPX de la app
+
+- **WHEN** se envía un GPX exportado por la app
+- **THEN** la ruta queda guardada con la actividad que indica el archivo
+
+#### Scenario: Formato por contenido
+
+- **WHEN** se envía un GPX declarando otro tipo de contenido
+- **THEN** se importa como GPX
+
+#### Scenario: Varios tracks
+
+- **WHEN** se envía un GPX con un track válido y otro sin fechas
+- **THEN** el primero se importa, el segundo se rechaza y la respuesta incluye ambos resultados en el orden del archivo
+
+### Requirement: Archivos no legibles
+
+La API SHALL rechazar completo, sin guardar nada, el archivo que no pueda leer, con un error que indique el motivo en español.
+
+#### Scenario: Demasiado grande
+
+- **WHEN** se envía un archivo de más de 25 MB
+- **THEN** se responde 413 con el código `PAYLOAD_TOO_LARGE`
+
+#### Scenario: Formato no admitido
+
+- **WHEN** el contenido no es un JSON de ruta ni un GPX, o está vacío
+- **THEN** se responde 422 con el código `UNSUPPORTED_FILE`
+
+#### Scenario: Archivo dañado
+
+- **WHEN** el JSON o el GPX está cortado o mal formado
+- **THEN** se responde 422 con el código `UNREADABLE_FILE`
+
+#### Scenario: Entidades en el XML
+
+- **WHEN** un GPX declara entidades propias o que apuntan a otros archivos y las usa
+- **THEN** se rechaza como dañado, sin expandirlas ni leer esos archivos
+
+#### Scenario: GPX sin tracks
+
+- **WHEN** un GPX solo contiene puntos de interés o rutas planificadas
+- **THEN** se responde 422 con el código `NO_TRACKS`
+
+### Requirement: Rutas no válidas
+
+La importación SHALL rechazar una ruta, con su motivo, cuando no esté terminada, sea de un formato posterior al 3, no tenga identificador o inicio válidos, no tenga fechas, tenga menos de 2 puntos válidos o abarque más de 90 días.
+
+#### Scenario: Ruta sin finalizar
+
+- **WHEN** se importa un JSON sin hora de fin
+- **THEN** se rechaza e indica que la ruta no está terminada
+
+#### Scenario: Formato posterior
+
+- **WHEN** se importa un JSON de formato 4
+- **THEN** se rechaza e indica que hay que actualizar TolochaTracks-web
+
+#### Scenario: Sin identificador o inicio
+
+- **WHEN** se importa un JSON de ruta sin identificador o sin una hora de inicio válida
+- **THEN** se rechaza e indica qué falta
+
+#### Scenario: GPX sin fechas
+
+- **WHEN** ningún punto de un track tiene hora
+- **THEN** se rechaza e indica que no tiene fechas
+
+#### Scenario: Puntos insuficientes
+
+- **WHEN** una ruta tiene un solo punto con hora y coordenadas válidas
+- **THEN** se rechaza e indica el mínimo de 2 puntos
+
+#### Scenario: Duración imposible
+
+- **WHEN** entre el instante más antiguo y el más reciente de una ruta hay más de 90 días
+- **THEN** se rechaza e indica el motivo
+
+### Requirement: Conservación de los datos importados
+
+La importación SHALL guardar todos los puntos con hora y coordenadas válidas, ordenados por hora, con los datos que traigan, y el archivo original exacto. SHALL NOT aplicar los filtros de calidad al guardar.
+
+#### Scenario: Puntos de mala calidad
+
+- **WHEN** se importa una ruta con puntos imprecisos o con saltos imposibles
+- **THEN** esos puntos se guardan aunque no cuenten en las cifras
+
+#### Scenario: Puntos descartados
+
+- **WHEN** algunos puntos no tienen hora o sus coordenadas no son válidas
+- **THEN** la ruta se importa sin ellos y el resultado avisa de cuántos se han descartado
+
+#### Scenario: Distancia cero
+
+- **WHEN** una ruta tiene 2 puntos válidos pero los filtros dejan su distancia en 0
+- **THEN** se importa
+
+#### Scenario: Original intacto
+
+- **WHEN** se recupera el archivo original guardado de una ruta
+- **THEN** es idéntico, byte a byte, al enviado, también si ocupa 25 MB y no se puede comprimir
+
+#### Scenario: Fallo al guardar
+
+- **WHEN** se produce un error mientras se guarda un archivo
+- **THEN** no queda guardada ninguna parte de él
+
+### Requirement: Pausas
+
+La importación SHALL separar en tramos los puntos anteriores y posteriores a una pausa. El tiempo activo SHALL ser el que declara el JSON o, en GPX, la suma de lo que dura cada tramo.
+
+#### Scenario: Pausas en un GPX
+
+- **WHEN** un track cambia de segmento o tiene un hueco de más de 60 segundos
+- **THEN** ahí empieza un tramo nuevo y la pausa no suma tiempo activo
+
+#### Scenario: Hueco de 60 segundos
+
+- **WHEN** entre dos puntos seguidos de un segmento hay exactamente 60 segundos
+- **THEN** siguen en el mismo tramo
+
+#### Scenario: JSON de formato 3
+
+- **WHEN** se importa un JSON de formato 3
+- **THEN** se respetan los tramos y el tiempo activo que declara
+
+#### Scenario: JSON de formato anterior
+
+- **WHEN** se importa un JSON de formato 2 o sin formato
+- **THEN** los tramos se deducen de los huecos de más de 60 segundos
+
+### Requirement: Actividad y nombre
+
+La importación SHALL deducir la actividad del archivo entre correr, caminar, senderismo, bicicleta y otras, y SHALL usar «otras» si no la reconoce. SHALL tomar el nombre del track en los GPX que no son de la app.
+
+#### Scenario: Actividad reconocida
+
+- **WHEN** un GPX indica el tipo `trail_running`
+- **THEN** la ruta queda como correr
+
+#### Scenario: Actividad desconocida
+
+- **WHEN** un archivo no indica actividad o indica una desconocida
+- **THEN** la ruta queda como «otras»
+
+#### Scenario: Nombre del track
+
+- **WHEN** un GPX de otro programa tiene un track con nombre
+- **THEN** la ruta conserva ese nombre
+
+#### Scenario: Nombre automático de la app
+
+- **WHEN** el GPX procede de TolochaTracks
+- **THEN** la ruta queda sin nombre propio
+
+### Requirement: Rutas repetidas
+
+La importación SHALL omitir las rutas que ya estén en la misma cuenta e identificar la existente. Dos JSON son la misma ruta si comparten identificador. Si interviene un GPX, lo son cuando su primer y su último punto coinciden con un margen de 1 segundo y 10 metros.
+
+#### Scenario: Mismo JSON
+
+- **WHEN** se importa un JSON con el identificador de una ruta ya importada desde JSON
+- **THEN** el resultado es repetida, indica la ruta existente, permite reemplazarla y no cambia nada
+
+#### Scenario: Mismo GPX
+
+- **WHEN** se importa un GPX cuyos extremos coinciden, dentro del margen, con los de una ruta importada desde GPX
+- **THEN** el resultado es repetida y permite reemplazarla
+
+#### Scenario: Fuera del margen
+
+- **WHEN** el primer o el último punto difiere en más de 1 segundo o en más de 10 metros
+- **THEN** se importa como ruta nueva
+
+#### Scenario: GPX después del JSON
+
+- **WHEN** se importa un GPX que coincide con una ruta importada desde JSON
+- **THEN** el resultado es repetida, sin opción de reemplazar
+
+#### Scenario: Repetida dentro del archivo
+
+- **WHEN** un GPX contiene dos veces el mismo track
+- **THEN** el primero se importa y el segundo es repetida
+
+#### Scenario: Subidas simultáneas
+
+- **WHEN** se envía dos veces a la vez el mismo archivo a la misma cuenta
+- **THEN** solo se crea una ruta y la otra respuesta es repetida
+
+#### Scenario: Misma ruta en otra cuenta
+
+- **WHEN** dos personas importan el mismo archivo
+- **THEN** cada una tiene su ruta y ningún resultado revela la de la otra
+
+### Requirement: Prioridad del JSON
+
+Al importar un JSON que coincide con una ruta importada desde GPX, el sistema SHALL reemplazarla sin pedir confirmación y SHALL avisar de ello.
+
+#### Scenario: JSON después del GPX
+
+- **WHEN** se importa el JSON de una ruta ya importada desde GPX
+- **THEN** queda una sola ruta, con los datos y las cifras del JSON, y el resultado es reemplazada con un aviso
+
+#### Scenario: El orden no influye
+
+- **WHEN** se importan el JSON y el GPX de una ruta en cualquier orden
+- **THEN** la ruta guardada es la del JSON
+
+### Requirement: Reemplazar una ruta
+
+El sistema SHALL reemplazar una ruta repetida cuando se pida de forma expresa, conservando su identificador, su nombre y los demás datos que añada la persona. Los puntos, la actividad, las cifras y el original SHALL ser los del archivo nuevo.
+
+#### Scenario: Reemplazo solicitado
+
+- **WHEN** se envía de nuevo el archivo indicando la ruta repetida que se quiere reemplazar
+- **THEN** la ruta mantiene su identificador y su nombre, y sus cifras son las del archivo nuevo
+
+#### Scenario: Solo la ruta indicada
+
+- **WHEN** el archivo contiene otras rutas además de la indicada
+- **THEN** las demás no se importan ni se modifican
+
+#### Scenario: Original anterior
+
+- **WHEN** ninguna ruta usa ya el archivo original anterior
+- **THEN** se elimina
+
+#### Scenario: Original compartido
+
+- **WHEN** se reemplaza una de las rutas de un GPX con varios tracks
+- **THEN** el original se conserva para las demás
+
+#### Scenario: El archivo no coincide
+
+- **WHEN** ninguna ruta del archivo es la indicada, o se intenta reemplazar con un GPX una importada desde JSON
+- **THEN** se responde 409 con el código `ROUTE_MISMATCH` y no cambia nada
+
+### Requirement: Privacidad de las rutas
+
+Las rutas SHALL ser accesibles solo para la cuenta que las importó. Una ruta ajena SHALL responder igual que una inexistente. Los registros SHALL NOT contener coordenadas, nombres de rutas ni contenido de archivos.
+
+#### Scenario: Consultar una ruta ajena
+
+- **WHEN** una persona, aunque sea administradora, pide las cifras de una ruta de otra cuenta
+- **THEN** recibe 404 con el código `NOT_FOUND`, igual que si no existiera
+
+#### Scenario: Reemplazar una ruta ajena
+
+- **WHEN** una persona indica para reemplazar una ruta de otra cuenta
+- **THEN** recibe 404 y la ruta no cambia
+
+#### Scenario: Eliminar la cuenta
+
+- **WHEN** se elimina una cuenta con rutas
+- **THEN** se borran sus rutas, sus puntos y sus archivos originales
+
+#### Scenario: Desactivar la cuenta
+
+- **WHEN** se desactiva una cuenta y se vuelve a activar
+- **THEN** conserva sus rutas
+
+#### Scenario: Registros de una importación
+
+- **WHEN** se importan archivos correctos, dañados y repetidos
+- **THEN** los registros no contienen coordenadas, nombres de rutas ni fragmentos de los archivos

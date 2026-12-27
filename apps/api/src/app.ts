@@ -10,7 +10,9 @@ import { accountsRoutes } from "./routes/accounts.ts";
 import { registerRoutes, type RouteDefinition } from "./routes/define.ts";
 import { docsAssets, docsRoutes } from "./routes/docs.ts";
 import { healthRoute } from "./routes/health.ts";
+import { importRoutes } from "./routes/imports.ts";
 import { sessionRoutes } from "./routes/session.ts";
+import { trackRoutes } from "./routes/tracks.ts";
 import { webRouter } from "./static.ts";
 
 export interface AppOptions {
@@ -48,6 +50,8 @@ export function createApp(options: AppOptions): Express {
     ...sessionRoutes({ db, limiter, now }),
     ...accountRoutes({ db, limiter }),
     ...accountsRoutes({ db, now }),
+    ...importRoutes({ db, now }),
+    ...trackRoutes({ db }),
     ...(options.extraRoutes ?? []),
   ];
 

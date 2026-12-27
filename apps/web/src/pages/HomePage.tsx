@@ -11,7 +11,7 @@ const features = [
   },
   {
     title: "En construcción",
-    text: "La importación de rutas, los mapas y las estadísticas llegarán en próximas versiones.",
+    text: "Ya puedes importar tus rutas. El historial, los mapas y las estadísticas llegarán en próximas versiones.",
   },
 ];
 

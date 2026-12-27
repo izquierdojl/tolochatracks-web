@@ -56,6 +56,14 @@ proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
 
 Usa `$http_host` y no `$host`, que descarta el puerto: con HTTPS en un puerto distinto del 443, no se podría entrar.
 
+Para importar rutas, el proxy tiene que admitir archivos de 25 MB. Nginx solo admite 1 MB por defecto: añade en su bloque `server` o `location`:
+
+```nginx
+client_max_body_size 26m;
+```
+
+Si falta, la web indica que el servidor no admite archivos tan grandes. Caddy no limita el tamaño.
+
 ## Uso sin HTTPS
 
 No se recomienda. Si aceptas que las contraseñas y las rutas viajen sin cifrar, por ejemplo en una red que controlas, define en `.env`:
@@ -101,6 +109,15 @@ La versión siguiente añade las cuentas y **no arranca sin un primer administra
 4. Actualiza la imagen con los comandos anteriores. Al arrancar se crean las tablas y el administrador.
 5. Entra, cambia la contraseña y, si quieres, retira de `.env` las dos primeras variables.
 
+### Importación de rutas
+
+La versión que añade la importación de rutas crea tres tablas (`archivos`, `archivos_partes` y `rutas`) sin cambiar las que había, y no tiene variables nuevas. Antes de actualizar:
+
+1. Haz una copia de seguridad.
+2. Si usas Nginx, añade `client_max_body_size 26m;` (ver [Proxy HTTPS](#proxy-https)).
+
+La base de datos crece con las rutas: guarda todos sus puntos y el archivo original, comprimidos. La copia de seguridad los incluye.
+
 ## Copia de seguridad
 
 Guarda la base de datos completa en `copia.sql`. Protege ese archivo: contiene todos los datos.
@@ -142,4 +159,6 @@ docker compose up -d --wait
 
 4. Levanta los servicios con `docker compose up -d --wait`.
 
-**Para volver a la 0.1.0** hay que ejecutar el comando de reversión dos veces, una por cada migración de las cuentas. **Se borran todas las cuentas y sesiones**; haz antes la copia de seguridad.
+**Para volver a la versión anterior a la importación de rutas** hay que ejecutar el comando de reversión tres veces, una por cada tabla. **Se borran todas las rutas importadas**, con sus puntos y archivos originales; las cuentas se conservan.
+
+**Para volver a la 0.1.0** hay que ejecutarlo cinco veces: las tres anteriores y las dos de las cuentas. **Se borran además todas las cuentas y sesiones**. En los dos casos, haz antes la copia de seguridad.

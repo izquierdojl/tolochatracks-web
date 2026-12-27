@@ -8,6 +8,7 @@ import { createServer } from "node:net";
 import { networkInterfaces, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import assert from "node:assert/strict";
+import { gpx } from "../apps/api/test/fixtures/tracks.ts";
 
 const root = resolve(import.meta.dirname, "..");
 const id = randomBytes(4).toString("hex");
@@ -17,6 +18,8 @@ const passwords = {
   app: `app-${randomBytes(12).toString("hex")}`,
   root: `root-${randomBytes(12).toString("hex")}`,
   admin: `admin-${randomBytes(12).toString("hex")}`,
+  /** La que elige el administrador antes de importar. */
+  chosen: `elegida-${randomBytes(12).toString("hex")}`,
 };
 /** El correo del comando de recuperación que aparece en la guía. */
 const adminEmail = "admin@example.org";
@@ -104,6 +107,28 @@ async function signIn(url: string, password: string) {
   const body = (await response.json()) as { cuenta?: { rol: string; cambioPendiente: boolean } };
   return { status: response.status, account: body.cuenta };
 }
+
+/** Operación con sesión, como la haría la web. */
+async function send(url: string, password: string, path: string, init: RequestInit = {}) {
+  const login = await fetch(`${url}/api/v1/sesion`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: url },
+    body: JSON.stringify({ correo: adminEmail, clave: password }),
+  });
+  assert.equal(login.status, 200);
+  const cookie = login.headers.getSetCookie()[0]!.split(";")[0]!;
+  return fetch(`${url}/api/v1${path}`, {
+    ...init,
+    headers: { ...(init.headers as Record<string, string>), Cookie: cookie, Origin: url },
+  });
+}
+
+/** Una ruta ficticia cuyo original no cabe en una sola parte ni comprimido. */
+const fictitiousRoute = () =>
+  Buffer.from(gpx().replace("<trk>", `<!--${randomBytes(2 * 1024 * 1024).toString("base64")}--><trk>`));
+
+const storedFiles = (env: NodeJS.ProcessEnv) =>
+  sql(env, "SELECT archivo_id, numero, SHA2(datos, 256) FROM archivos_partes ORDER BY 1, 2");
 
 const step = (name: string) => console.log(`- ${name}`);
 
@@ -197,6 +222,31 @@ async function main() {
   assert.equal(recovered.account?.cambioPendiente, true);
   assert.ok(!logs(first.env).includes(temporary), "La contraseña temporal está en los registros");
 
+  step("Importar una ruta");
+  const changed = await send(first.url, temporary, "/cuenta/clave", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ actual: temporary, nueva: passwords.chosen }),
+  });
+  assert.equal(changed.status, 204);
+  const imported = await send(first.url, passwords.chosen, "/importaciones", {
+    method: "POST",
+    headers: { "Content-Type": "application/octet-stream" },
+    body: fictitiousRoute(),
+  });
+  assert.equal(imported.status, 200);
+  const [result] = ((await imported.json()) as { resultados: { estado: string; ruta: { id: number } }[] })
+    .resultados;
+  assert.equal(result?.estado, "importada");
+  const statistics = async (url: string) => {
+    const response = await send(url, passwords.chosen, `/rutas/${result.ruta.id}/estadisticas`);
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  const figures = await statistics(first.url);
+  const files = storedFiles(first.env);
+  assert.ok(files.split("\n").length > 2, "El original debía ocupar varias partes");
+
   step("Copia y restauración");
   must("sh", ["-euc", documented("copia")], first.env);
   const second = await project("dos", values);
@@ -204,6 +254,8 @@ async function main() {
   must("sh", ["-euc", documented("restauracion")], second.env);
   assert.equal(read(second.env), "Peñarroya ⛰️🌲");
   assert.equal((await fetch(`${second.url}/api/v1/health`)).status, 200);
+  assert.deepEqual(await statistics(second.url), figures);
+  assert.equal(storedFiles(second.env), files);
 
   step("Parada con una petición en curso");
   const container = compose(first.env, "ps", "-q", "app");

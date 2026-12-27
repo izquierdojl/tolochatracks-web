@@ -17,6 +17,7 @@
 | `npm run version:set -- X.Y.Z` | Cambia la versión en todos los paquetes |
 | `npm run version:check` | Comprueba que la versión supera a la publicada |
 | `npm run repo:check` | Comprueba la configuración del repositorio en GitHub |
+| `npm run reference:update -- <carpeta de la app>` | Regenera las cifras de referencia con el código de la app. Necesita Flutter |
 
 ## Base de datos de pruebas
 
@@ -36,19 +37,19 @@ Se puede usar otro servidor con `TEST_DB_HOST`, `TEST_DB_PORT`, `TEST_DB_USER` y
 
 El esquema solo cambia con migraciones. Se aplican solas al arrancar, en el orden alfabético de su nombre.
 
-1. Crea un archivo en `apps/api/src/db/migrations/`, con el número siguiente al último: `0003_crear_rutas.ts`.
+1. Crea un archivo en `apps/api/src/db/migrations/`, con el número siguiente al último: `0006_crear_etiquetas.ts`.
 2. Escribe `up` y su reversión `down`:
 
    ```ts
    import type { Kysely } from "kysely";
    import type { Migration } from "kysely/migration";
 
-   export const crearRutas: Migration = {
+   export const crearEtiquetas: Migration = {
      async up(db: Kysely<unknown>) {
-       await db.schema.createTable("rutas").addColumn("id", "integer", (col) => col.primaryKey()).execute();
+       await db.schema.createTable("etiquetas").addColumn("id", "integer", (col) => col.primaryKey()).execute();
      },
      async down(db: Kysely<unknown>) {
-       await db.schema.dropTable("rutas").execute();
+       await db.schema.dropTable("etiquetas").execute();
      },
    };
    ```
@@ -56,10 +57,11 @@ El esquema solo cambia con migraciones. Se aplican solas al arrancar, en el orde
 3. Regístrala en `apps/api/src/db/migrations/index.ts`:
 
    ```ts
-   import { crearRutas } from "./0003_crear_rutas.ts";
+   import { crearEtiquetas } from "./0006_crear_etiquetas.ts";
 
    export const migrations: Record<string, Migration> = {
-     "0003_crear_rutas": crearRutas,
+     // ...las anteriores, y:
+     "0006_crear_etiquetas": crearEtiquetas,
    };
    ```
 
@@ -69,6 +71,27 @@ Reglas:
 - No modifiques una migración ya publicada; crea otra.
 - Es MariaDB, no MySQL: pruébala contra MariaDB.
 - Las migraciones destructivas necesitan la aprobación de una persona.
+
+## Cifras de referencia
+
+Los cálculos de `apps/api/src/calculations/` son una traducción de `lib/core/calculos/calculos_ruta.dart` de la [app](https://github.com/izquierdojl/tolochatracks), y deben dar las mismas cifras. Como el código Dart importa Flutter, no se ejecuta en la CI: sus resultados para unas rutas ficticias están guardados en `apps/api/test/fixtures/reference/`, con la versión y el commit de la app en `app.json`, y `npm test` los compara con los de la web.
+
+Para regenerarlos necesitas Flutter y una copia del repositorio de la app que tenga el commit fijado:
+
+```sh
+npm run reference:update -- ../tolochatracks
+```
+
+El script clona esa copia en una carpeta temporal, sin modificarla. Las rutas salen de `scripts/reference/routes.ts`, con una semilla fija: repetirlo no cambia los archivos. No uses rutas reales ni copies los archivos de prueba de la app.
+
+Si la app cambia sus cálculos:
+
+1. Actualiza `APP` (versión y commit) en `scripts/reference/update.ts`.
+2. Regenera las referencias y ejecuta `npm test`: fallará lo que haya cambiado.
+3. Traslada el cambio a `apps/api/src/calculations/` hasta que coincidan.
+4. Sube `CALCULATION_VERSION` en `statistics.ts`. Las rutas guardadas conservan la versión con la que se calculó su resumen; recalcularlas requiere otro cambio.
+
+Si cambian las reglas de lectura (`sesion.dart` o `punto_ruta.dart`), revisa también `apps/api/src/imports/`.
 
 ## Ramas y comprobaciones
 
