@@ -203,6 +203,24 @@ describe("Migraciones reversibles", () => {
   });
 });
 
+const upTo = (included: (name: string) => boolean): Migrations =>
+  Object.fromEntries(Object.entries(realMigrations).filter(([name]) => included(name)));
+
+/** Una cuenta y una ruta ficticia, con solo las columnas de las primeras versiones. */
+async function storeRoute() {
+  await sql`INSERT INTO cuentas (correo, nombre, clave_hash, clave_temporal, rol, activa,
+    zona_horaria, creada_en)
+    VALUES ('ana@example.org', 'Ana', 'x', 0, 'persona', 1, 'UTC', NOW(3))`.execute(db);
+  await sql`INSERT INTO archivos (cuenta_id, tipo, bytes, creado_en)
+    VALUES (1, 'original', 1, NOW(3))`.execute(db);
+  await sql`INSERT INTO rutas (cuenta_id, original_id, trazado_id, origen, actividad, inicio, fin,
+    primer_punto_en, ultimo_punto_en, primera_lat, primera_lon, ultima_lat, ultima_lon, distancia,
+    velocidad_media, velocidad_maxima, desnivel_positivo, desnivel_negativo, tiempo_activo_ms,
+    tiempo_total_ms, puntos, puntos_validos, calculo_version, importada_en)
+    VALUES (1, 1, 1, 'gpx', 'correr', NOW(3), NOW(3), NOW(3), NOW(3), 41, -0.3, 41, -0.3, 1234.5,
+    2, 3, 4, 5, 6000, 7000, 8, 9, 1, NOW(3))`.execute(db);
+}
+
 describe("Migraciones de cuentas, sesiones y rutas", () => {
   it("Ida y vuelta: las migraciones reales dejan el mismo esquema", async () => {
     const { logger } = memoryLogger();
@@ -210,7 +228,15 @@ describe("Migraciones de cuentas, sesiones y rutas", () => {
     const first = await schema();
     const tables = first.columns.map((column) => (column as { table_name: string }).table_name);
     expect(new Set(tables)).toEqual(
-      new Set(["cuentas", "sesiones", "archivos", "archivos_partes", "rutas"]),
+      new Set([
+        "cuentas",
+        "sesiones",
+        "archivos",
+        "archivos_partes",
+        "rutas",
+        "etiquetas",
+        "rutas_etiquetas",
+      ]),
     );
 
     while (await revertLast(db, realMigrations));
@@ -223,29 +249,53 @@ describe("Migraciones de cuentas, sesiones y rutas", () => {
   it("La miniatura se añade y se quita sin tocar las rutas ya guardadas", async () => {
     const { logger } = memoryLogger();
     const column = "0006_anadir_miniatura";
-    const before = Object.fromEntries(
-      Object.entries(realMigrations).filter(([name]) => name < column),
-    );
-    await migrateToLatest(db, before, logger);
-    await sql`INSERT INTO cuentas (correo, nombre, clave_hash, clave_temporal, rol, activa,
-      zona_horaria, creada_en)
-      VALUES ('ana@example.org', 'Ana', 'x', 0, 'persona', 1, 'UTC', NOW(3))`.execute(db);
-    await sql`INSERT INTO archivos (cuenta_id, tipo, bytes, creado_en)
-      VALUES (1, 'original', 1, NOW(3))`.execute(db);
-    await sql`INSERT INTO rutas (cuenta_id, original_id, trazado_id, origen, actividad, inicio, fin,
-      primer_punto_en, ultimo_punto_en, primera_lat, primera_lon, ultima_lat, ultima_lon, distancia,
-      velocidad_media, velocidad_maxima, desnivel_positivo, desnivel_negativo, tiempo_activo_ms,
-      tiempo_total_ms, puntos, puntos_validos, calculo_version, importada_en)
-      VALUES (1, 1, 1, 'gpx', 'correr', NOW(3), NOW(3), NOW(3), NOW(3), 41, -0.3, 41, -0.3, 1234.5,
-      2, 3, 4, 5, 6000, 7000, 8, 9, 1, NOW(3))`.execute(db);
+    await migrateToLatest(db, upTo((name) => name < column), logger);
+    const withColumn = upTo((name) => name <= column);
+    await storeRoute();
     const rows = async () => (await sql<object>`SELECT * FROM rutas`.execute(db)).rows;
     const stored = await rows();
 
-    await migrateToLatest(db, realMigrations, logger);
+    await migrateToLatest(db, withColumn, logger);
     expect(await rows()).toEqual(stored.map((row) => ({ ...row, miniatura: null })));
-    expect(await revertLast(db, realMigrations)).toBe(column);
+    expect(await revertLast(db, withColumn)).toBe(column);
+    expect(await rows()).toEqual(stored);
+    await migrateToLatest(db, withColumn, logger);
+    expect(await rows()).toEqual(stored.map((row) => ({ ...row, miniatura: null })));
+  });
+
+  it("Las de edición y papelera se añaden y se quitan con rutas ya guardadas", async () => {
+    const { logger } = memoryLogger();
+    await migrateToLatest(db, upTo((name) => name < "0007"), logger);
+    await storeRoute();
+    const rows = async () => (await sql<object>`SELECT * FROM rutas`.execute(db)).rows;
+    const stored = await rows();
+    // Sin corregir y fuera de la papelera.
+    const migrated = stored.map((row) => ({
+      ...row,
+      actividad_corregida: 0,
+      notas: null,
+      eliminada_en: null,
+    }));
+
+    await migrateToLatest(db, realMigrations, logger);
+    expect(await rows()).toEqual(migrated);
+    for (let i = 0; i < 5; i++) await revertLast(db, realMigrations);
     expect(await rows()).toEqual(stored);
     await migrateToLatest(db, realMigrations, logger);
-    expect(await rows()).toEqual(stored.map((row) => ({ ...row, miniatura: null })));
+    expect(await rows()).toEqual(migrated);
+  });
+
+  it("La clave de las etiquetas iguala mayúsculas y distingue acentos", async () => {
+    await migrateToLatest(db, realMigrations, memoryLogger().logger);
+    await storeRoute();
+    const insert = (name: string) =>
+      sql`INSERT INTO etiquetas (cuenta_id, nombre) VALUES (1, ${name})`.execute(db);
+    for (const name of ["Monte", "Aragon", "Aragón", "Nino", "Niño", "🌲", "⛰️"]) {
+      await insert(name);
+    }
+
+    for (const name of ["monte", "MONTE", "ARAGÓN"]) {
+      await expect(insert(name)).rejects.toMatchObject({ code: "ER_DUP_ENTRY" });
+    }
   });
 });

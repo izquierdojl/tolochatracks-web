@@ -3,18 +3,18 @@ import { calculate } from "../calculations/statistics.ts";
 import type { SplitConfig } from "../calculations/splits.ts";
 import { validPoints } from "../calculations/summary.ts";
 import type { Database } from "../db/database.ts";
-import { AppError } from "../errors.ts";
 import { loadFile } from "../imports/files.ts";
 import { simplifiedPath } from "./path.ts";
+import { routeNotFound, visibleRoutes } from "./scope.ts";
 import { decodeTrace } from "./trace.ts";
 
-/** Siempre por identificador y cuenta: una ruta ajena no existe. */
+/** Siempre por identificador y cuenta: una ruta ajena o borrada no existe. */
 export async function loadRoute(db: Database, accountId: number, id: number) {
-  const route = await db
-    .selectFrom("rutas")
+  const route = await visibleRoutes(db, accountId)
     .select([
       "id",
       "nombre",
+      "notas",
       "actividad",
       "origen",
       "app_id",
@@ -24,10 +24,9 @@ export async function loadRoute(db: Database, accountId: number, id: number) {
       "trazado_id",
       "tiempo_activo_ms",
     ])
-    .where("id", "=", id)
-    .where("cuenta_id", "=", accountId)
+    .where("rutas.id", "=", id)
     .executeTakeFirst();
-  if (!route) throw new AppError(404, "NOT_FOUND", "La ruta no existe");
+  if (!route) throw routeNotFound();
   return route;
 }
 

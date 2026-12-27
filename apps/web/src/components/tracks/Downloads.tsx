@@ -23,7 +23,16 @@ function save(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-export function Downloads({ id, origin }: { id: string; origin: "json" | "gpx" | undefined }) {
+export function Downloads({
+  id,
+  origin,
+  personal,
+}: {
+  id: string;
+  origin: "json" | "gpx" | undefined;
+  /** La ruta tiene notas o etiquetas. */
+  personal: boolean;
+}) {
   const download = useMutation({
     mutationFn: (format: Format) => apiFile(`/rutas/${id}/${format}`),
     // El archivo lleva la ruta entera: no se conserva en memoria.
@@ -53,6 +62,11 @@ export function Downloads({ id, origin }: { id: string; origin: "json" | "gpx" |
         ))}
         {download.isPending && <p role="status">Preparando la descarga…</p>}
       </div>
+      {personal && (
+        <p className="mt-2 text-sm text-muted">
+          El GPX y el JSON incluyen las notas y las etiquetas de la ruta.
+        </p>
+      )}
       {origin === "gpx" && (
         <p className="mt-2 text-sm text-muted">
           El original es un GPX e incluye todas las rutas que tuviera ese archivo.

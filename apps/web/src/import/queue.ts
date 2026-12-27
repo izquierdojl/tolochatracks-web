@@ -12,7 +12,7 @@ export interface Notice {
 export interface RouteResult {
   indice: number;
   nombre: string | null;
-  estado: "importada" | "reemplazada" | "repetida" | "rechazada";
+  estado: "importada" | "reemplazada" | "repetida" | "papelera" | "restaurada" | "rechazada";
   ruta: {
     id: number;
     inicio: string;
@@ -25,10 +25,19 @@ export interface RouteResult {
   avisos: Notice[];
 }
 
-/** Sube un archivo o, con `replace`, reemplaza con él esa ruta. */
-export type Upload = (file: File, replace?: number) => Promise<{ resultados: RouteResult[] }>;
+/** Lo que se hace con una ruta concreta en lugar de importar el archivo. */
+export type Action = "replace" | "restore";
+export type Target = { action: Action; route: number };
 
-export type ItemResult = RouteResult & { replacing?: boolean; error?: string };
+/** Sube un archivo o, con `target`, reemplaza o restaura con él esa ruta. */
+export type Upload = (file: File, target?: Target) => Promise<{ resultados: RouteResult[] }>;
+
+export type ItemResult = RouteResult & { busy?: Action | undefined; error?: string | undefined };
+
+const DONE: Record<Action, RouteResult["estado"]> = {
+  replace: "reemplazada",
+  restore: "restaurada",
+};
 
 export interface Item {
   id: number;
@@ -39,7 +48,7 @@ export interface Item {
   error?: string;
 }
 
-type Job = { item: number; replace?: number };
+type Job = { item: number; action?: Action; index?: number };
 
 /** Errores tras los que no se debe enviar nada más. */
 const STOP_CODES = new Set(["UNAUTHENTICATED", "FORBIDDEN", "PASSWORD_CHANGE_REQUIRED"]);
@@ -98,10 +107,21 @@ export class ImportQueue {
   }
 
   replace(id: number, index: number): void {
-    const result = this.find(id)?.results.find((r) => r.indice === index);
-    if (!result?.reemplazable || result.replacing) return;
-    this.updateResult(id, index, { replacing: true, error: undefined });
-    this.jobs.push({ item: id, replace: index });
+    if (this.result(id, index)?.reemplazable) this.act(id, index, "replace");
+  }
+
+  restore(id: number, index: number): void {
+    if (this.result(id, index)?.estado === "papelera") this.act(id, index, "restore");
+  }
+
+  private result(id: number, index: number) {
+    return this.find(id)?.results.find((r) => r.indice === index);
+  }
+
+  private act(id: number, index: number, action: Action): void {
+    if (this.result(id, index)?.busy) return;
+    this.updateResult(id, index, { busy: action, error: undefined });
+    this.jobs.push({ item: id, action, index });
     void this.run();
   }
 
@@ -121,8 +141,8 @@ export class ImportQueue {
     while (!this.stopped) {
       const job = this.jobs.shift();
       if (!job) break;
-      if (job.replace === undefined) await this.send(job.item);
-      else await this.sendReplacement(job.item, job.replace);
+      if (job.action === undefined) await this.send(job.item);
+      else await this.sendAction(job.item, job.index!, job.action);
     }
     this.running = false;
   }
@@ -139,20 +159,22 @@ export class ImportQueue {
     }
   }
 
-  private async sendReplacement(id: number, index: number): Promise<void> {
+  private async sendAction(id: number, index: number, action: Action): Promise<void> {
     const file = this.files.get(id);
-    const target = this.find(id)?.results.find((r) => r.indice === index)?.ruta?.id;
+    const route = this.result(id, index)?.ruta?.id;
     // La lista puede haberse sustituido mientras esperaba.
-    if (!file || target === undefined) return;
+    if (!file || route === undefined) return;
     try {
-      const { resultados } = await this.upload(file, target);
-      const replaced = resultados.find((r) => r.estado === "reemplazada");
-      if (replaced) {
-        this.updateResult(id, index, { ...replaced, indice: index, replacing: false });
-      }
+      const { resultados } = await this.upload(file, { action, route });
+      const done = resultados.find((r) => r.estado === DONE[action]);
+      this.updateResult(id, index, { ...done, indice: index, busy: undefined });
     } catch (error) {
       this.stopOn(error);
-      this.updateResult(id, index, { replacing: false, error: messageOf(error) });
+      const gone = action === "restore" && error instanceof ApiError && error.status === 404;
+      this.updateResult(id, index, {
+        busy: undefined,
+        error: gone ? "La ruta ya no está en la papelera" : messageOf(error),
+      });
     }
   }
 
@@ -186,7 +208,7 @@ export const isBusy = (items: readonly Item[]) =>
     (item) =>
       item.status === "pending" ||
       item.status === "uploading" ||
-      item.results.some((result) => result.replacing),
+      item.results.some((result) => result.busy),
   );
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
@@ -207,6 +229,8 @@ export function progressText(items: readonly Item[]): string {
     plural(count("reemplazada"), "reemplazada", "reemplazadas"),
     plural(count("repetida"), "omitida por repetida", "omitidas por repetidas"),
     plural(rejected, "rechazada", "rechazadas"),
+    ...(count("papelera") ? [`${count("papelera")} en la papelera`] : []),
+    ...(count("restaurada") ? [plural(count("restaurada"), "restaurada", "restauradas")] : []),
     ...(failed ? [plural(failed, "archivo sin subir", "archivos sin subir")] : []),
   ].join(", ");
 }

@@ -19,6 +19,9 @@ export interface Notice {
 export interface ImportedRoute {
   appId: string | null;
   name: string | null;
+  /** Solo las trae un JSON descargado de la web. */
+  notes: string | null;
+  tags: string[];
   activity: Activity;
   start: number;
   end: number;

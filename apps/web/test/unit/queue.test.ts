@@ -32,14 +32,16 @@ function server() {
   const calls: {
     name: string;
     replace: number | undefined;
+    restore: number | undefined;
     ok: (...results: RouteResult[]) => void;
     fail: (error: unknown) => void;
   }[] = [];
-  const upload: Upload = (sent, replace) =>
+  const upload: Upload = (sent, target) =>
     new Promise((resolve, reject) => {
       calls.push({
         name: sent.name,
-        replace,
+        replace: target?.action === "replace" ? target.route : undefined,
+        restore: target?.action === "restore" ? target.route : undefined,
         ok: (...resultados) => resolve({ resultados }),
         fail: reject,
       });
@@ -148,7 +150,7 @@ describe("Cola de subida", () => {
     calls[1]!.ok(result({ estado: "reemplazada" }));
     await settle();
     expect(queue.snapshot()[0]!.results).toMatchObject([
-      { indice: 0, estado: "reemplazada", reemplazable: false, replacing: false },
+      { indice: 0, estado: "reemplazada", reemplazable: false, busy: undefined },
       other,
     ]);
   });
@@ -171,5 +173,48 @@ describe("Cola de subida", () => {
     });
     queue.replace(item!.id, 0);
     expect(calls).toHaveLength(3);
+  });
+
+  it("restaura una de la papelera con el mismo archivo y no cambia los demás", async () => {
+    const { queue, calls } = server();
+    queue.add([file("a")]);
+    const other = result({ indice: 1 });
+    calls[0]!.ok(result({ estado: "papelera" }), other);
+    await settle();
+    const [item] = queue.snapshot();
+    expect(progressText(queue.snapshot())).toContain("1 en la papelera");
+
+    queue.restore(item!.id, 0);
+    queue.restore(item!.id, 0);
+    // Una importada no se puede restaurar.
+    queue.restore(item!.id, 1);
+
+    expect(calls).toHaveLength(2);
+    expect(calls[1]).toMatchObject({ name: "a", restore: 7 });
+    expect(isBusy(queue.snapshot())).toBe(true);
+    calls[1]!.ok(result({ estado: "restaurada" }));
+    await settle();
+    expect(queue.snapshot()[0]!.results).toMatchObject([
+      { indice: 0, estado: "restaurada" },
+      other,
+    ]);
+    expect(progressText(queue.snapshot())).toContain("1 restaurada");
+    expect(progressText(queue.snapshot())).not.toContain("papelera");
+  });
+
+  it("si ya no está en la papelera, lo dice en ese resultado", async () => {
+    const { queue, calls } = server();
+    queue.add([file("a")]);
+    calls[0]!.ok(result({ estado: "papelera" }));
+    await settle();
+    queue.restore(queue.snapshot()[0]!.id, 0);
+
+    calls[1]!.fail(new ApiError(404, "NOT_FOUND", "La ruta no existe"));
+    await settle();
+
+    expect(queue.snapshot()[0]!.results[0]).toMatchObject({
+      estado: "papelera",
+      error: "La ruta ya no está en la papelera",
+    });
   });
 });

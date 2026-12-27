@@ -13,7 +13,9 @@ import { downloadRoutes } from "./routes/downloads.ts";
 import { healthRoute } from "./routes/health.ts";
 import { importRoutes } from "./routes/imports.ts";
 import { sessionRoutes } from "./routes/session.ts";
+import { tagRoutesDefinitions } from "./routes/tags.ts";
 import { trackRoutes } from "./routes/tracks.ts";
+import { trashRoutes } from "./routes/trash.ts";
 import { webRouter } from "./static.ts";
 
 export interface AppOptions {
@@ -54,6 +56,8 @@ export function createApp(options: AppOptions): Express {
     ...importRoutes({ db, now }),
     ...trackRoutes({ db, now }),
     ...downloadRoutes({ db }),
+    ...tagRoutesDefinitions({ db }),
+    ...trashRoutes({ db, now }),
     ...(options.extraRoutes ?? []),
   ];
 

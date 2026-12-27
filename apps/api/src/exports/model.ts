@@ -9,6 +9,8 @@ export interface ExportedRoute {
   /** El de la app, si lo tiene. */
   appId: string | null;
   name: string | null;
+  notes: string | null;
+  tags: string[];
   activity: Activity;
   /** Microsegundos. */
   start: number;

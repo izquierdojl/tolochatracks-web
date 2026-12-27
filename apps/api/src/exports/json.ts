@@ -24,6 +24,10 @@ export function* jsonBlocks(route: ExportedRoute): Generator<string> {
     // Segundos enteros, como los guarda la app.
     duracionSegundos: Math.trunc(route.activeTimeMs / 1000),
     exportada: false,
+    // Campos añadidos, que la app ignora.
+    ...(route.name === null ? {} : { nombre: route.name }),
+    ...(route.notes === null ? {} : { notas: route.notes }),
+    ...(route.tags.length ? { etiquetas: route.tags } : {}),
   });
   yield `${head.slice(0, -1)},"puntos":[`;
   for (let from = 0; from < route.points.length; from += BLOCK_POINTS) {

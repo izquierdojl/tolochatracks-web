@@ -7,7 +7,7 @@ Permite a cada persona encontrar y repasar las rutas de su cuenta, en lista o en
 
 ### Requirement: Listado de rutas
 
-La API SHALL devolver las rutas de la cuenta de la sesión, de la más reciente a la más antigua y por páginas de 25. De cada una SHALL indicar identificador, nombre, actividad, inicio, distancia, tiempo activo, velocidad media total, desnivel positivo y miniatura.
+La API SHALL devolver las rutas de la cuenta de la sesión, de la más reciente a la más antigua y por páginas de 25. De cada una SHALL indicar identificador, nombre, actividad, inicio, distancia, tiempo activo, velocidad media total, desnivel positivo, miniatura y etiquetas. SHALL NOT incluir las rutas de la papelera.
 
 #### Scenario: Páginas
 
@@ -28,6 +28,11 @@ La API SHALL devolver las rutas de la cuenta de la sesión, de la más reciente 
 
 - **WHEN** se pide una página con una referencia que la API no ha dado
 - **THEN** se responde 400 con el código `VALIDATION_ERROR`
+
+#### Scenario: Etiquetas en el listado
+
+- **WHEN** una ruta tiene dos etiquetas y otra ninguna
+- **THEN** la primera las incluye por orden alfabético y la segunda, una lista vacía
 
 ### Requirement: Filtros
 
@@ -69,7 +74,7 @@ El listado SHALL incluir el número de rutas, la distancia, el tiempo activo y e
 
 ### Requirement: Consulta del calendario
 
-La API SHALL devolver, para un mes y con el filtro de actividad opcional, los totales y los días con rutas. De cada día SHALL indicar cuántas rutas hay, sus actividades y la distancia total.
+La API SHALL devolver, para un mes y con los filtros opcionales de actividad, texto y etiquetas, los totales y los días con rutas. De cada día SHALL indicar cuántas rutas hay, sus actividades y la distancia total.
 
 #### Scenario: Mes con rutas
 
@@ -85,6 +90,11 @@ La API SHALL devolver, para un mes y con el filtro de actividad opcional, los to
 
 - **WHEN** se pide un mes sin rutas
 - **THEN** se recibe sin días y con los totales a 0
+
+#### Scenario: Calendario con texto y etiquetas
+
+- **WHEN** se pide un mes con un texto y una etiqueta
+- **THEN** los días y los totales solo cuentan las rutas que cumplen ambos
 
 ### Requirement: Miniatura
 
@@ -145,7 +155,7 @@ La web SHALL mostrar las rutas agrupadas por meses, con su miniatura y sus cifra
 
 ### Requirement: Filtros en la página
 
-La web SHALL permitir filtrar por actividad y fechas, con accesos a «Este mes» y «Este año», y SHALL conservar los filtros en la dirección de la página.
+La web SHALL permitir filtrar por actividad, fechas, texto y etiquetas, con accesos a «Este mes» y «Este año», y SHALL conservar los filtros en la dirección de la página.
 
 #### Scenario: Filtrar y volver
 
@@ -159,8 +169,18 @@ La web SHALL permitir filtrar por actividad y fechas, con accesos a «Este mes»
 
 #### Scenario: Dirección manipulada
 
-- **WHEN** la dirección contiene una actividad o una fecha no válida
+- **WHEN** la dirección contiene una actividad, una fecha o una etiqueta no válida
 - **THEN** ese filtro se ignora y la página funciona
+
+#### Scenario: Buscar mientras se escribe
+
+- **WHEN** se escribe un texto en la búsqueda
+- **THEN** los resultados se actualizan al dejar de escribir, sin perder el foco, y se anuncia cuántas rutas hay
+
+#### Scenario: Filtrar por etiquetas en la página
+
+- **WHEN** se eligen dos etiquetas y después se quita una
+- **THEN** los resultados y la dirección cambian con cada una, también al recargar
 
 ### Requirement: Calendario en la página
 
@@ -178,8 +198,8 @@ La web SHALL mostrar un mes en cuadrícula, de lunes a domingo, con las activida
 
 #### Scenario: Filtros del calendario
 
-- **WHEN** se pasa de la lista al calendario con actividad y fechas elegidas
-- **THEN** se mantiene la actividad y las fechas no se aplican, y al volver a la lista siguen elegidas
+- **WHEN** se pasa de la lista al calendario con actividad, texto, etiquetas y fechas elegidos
+- **THEN** se mantienen la actividad, el texto y las etiquetas, y las fechas no se aplican, y al volver a la lista siguen elegidas
 
 ### Requirement: Historial accesible
 
@@ -199,3 +219,80 @@ El historial SHALL poder usarse con teclado, desde 360 píxeles de ancho y con l
 
 - **WHEN** un lector de pantalla recorre el calendario
 - **THEN** cada día con rutas anuncia su fecha, cuántas hay, sus actividades y la distancia
+
+### Requirement: Búsqueda por texto
+
+El listado y el calendario SHALL poder limitarse a las rutas cuyo nombre o cuyas notas contengan todas las palabras de un texto, de hasta 200 caracteres, en cualquier orden y sin distinguir mayúsculas ni acentos.
+
+#### Scenario: Sin mayúsculas ni acentos
+
+- **WHEN** se busca «penarroya aragon» y una ruta se llama «Subida a Peñarroya» y tiene «Bajo Aragón» en las notas
+- **THEN** se recibe esa ruta
+
+#### Scenario: Falta una palabra
+
+- **WHEN** una ruta contiene solo una de las dos palabras buscadas
+- **THEN** no se recibe
+
+#### Scenario: Caracteres especiales
+
+- **WHEN** se busca «100%» y hay una ruta con «100 km» y otra con «al 100%»
+- **THEN** solo se recibe la segunda
+
+#### Scenario: Texto vacío o demasiado largo
+
+- **WHEN** el texto solo tiene espacios o supera los 200 caracteres
+- **THEN** en el primer caso no se filtra y en el segundo se responde 400 con el código `VALIDATION_ERROR`
+
+### Requirement: Filtro por etiquetas
+
+El listado y el calendario SHALL poder limitarse a las rutas que tengan todas las etiquetas indicadas. El texto y las etiquetas SHALL combinarse con los demás filtros, y los totales SHALL corresponder al resultado.
+
+#### Scenario: Varias etiquetas
+
+- **WHEN** se filtra por «Pirineos» y «Con nieve»
+- **THEN** solo se reciben las rutas que tienen ambas
+
+#### Scenario: Todos los filtros a la vez
+
+- **WHEN** se combinan actividad, fechas, texto y etiqueta, con más de una página de resultados
+- **THEN** todas las páginas y los totales corresponden a las rutas que cumplen todo
+
+#### Scenario: Etiqueta inexistente o ajena
+
+- **WHEN** se filtra por una etiqueta que no existe o es de otra cuenta
+- **THEN** se recibe una lista vacía en ambos casos
+
+### Requirement: Selección de varias rutas
+
+La lista SHALL permitir seleccionar hasta 100 de las rutas cargadas para etiquetarlas o enviarlas a la papelera. El calendario SHALL NOT ofrecer selección.
+
+#### Scenario: Seleccionar todas
+
+- **WHEN** hay 25 rutas cargadas de 60 y se pulsa «Seleccionar todas»
+- **THEN** se seleccionan las 25 y se indica cuántas son
+
+#### Scenario: Máximo de la selección
+
+- **WHEN** hay 125 rutas cargadas y se pulsa «Seleccionar todas»
+- **THEN** se seleccionan las 100 primeras y se explica el máximo
+
+#### Scenario: Cambiar los filtros
+
+- **WHEN** se cambia un filtro con rutas seleccionadas
+- **THEN** la selección se vacía y se anuncia
+
+#### Scenario: Etiquetar la selección
+
+- **WHEN** se seleccionan dos rutas, se añade una etiqueta y se quita otra
+- **THEN** la lista muestra el cambio en ambas sin perder las páginas cargadas
+
+#### Scenario: Fallo de una acción
+
+- **WHEN** falla la acción, por ejemplo porque una ruta ya no está disponible
+- **THEN** se ve el motivo, no cambia ninguna ruta y la selección se conserva
+
+#### Scenario: Selección accesible
+
+- **WHEN** se usa solo el teclado a 360 píxeles de ancho
+- **THEN** se puede entrar en la selección, marcar rutas, aplicar una acción y salir con el foco visible, y cada casilla se identifica con su ruta

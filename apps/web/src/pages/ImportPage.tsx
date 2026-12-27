@@ -17,8 +17,10 @@ import { formatDateTime, formatDistance, formatDuration } from "../tracks/format
 
 const UPLOAD_TIMEOUT_MS = 5 * 60_000;
 
-const upload: Upload = (file, replace) =>
-  api(`/importaciones${replace === undefined ? "" : `?reemplazar=${replace}`}`, {
+const PARAMS = { replace: "reemplazar", restore: "restaurar" };
+
+const upload: Upload = (file, target) =>
+  api(`/importaciones${target ? `?${PARAMS[target.action]}=${target.route}` : ""}`, {
     method: "POST",
     body: file,
     timeoutMs: UPLOAD_TIMEOUT_MS,
@@ -28,6 +30,8 @@ const STATES = {
   importada: "Importada",
   reemplazada: "Reemplazada",
   repetida: "Repetida, omitida",
+  papelera: "En la papelera",
+  restaurada: "Restaurada",
   rechazada: "Rechazada",
 };
 
@@ -38,13 +42,15 @@ function Result({
   result,
   timeZone,
   onReplace,
+  onRestore,
 }: {
   result: ItemResult;
   timeZone: string;
   onReplace: () => void;
+  onRestore: () => void;
 }) {
   const { ruta, estado } = result;
-  const saved = estado === "importada" || estado === "reemplazada";
+  const saved = estado === "importada" || estado === "reemplazada" || estado === "restaurada";
   return (
     <li tabIndex={-1} className="rounded-lg border border-line p-3 wrap-anywhere">
       <p className="font-semibold">
@@ -66,7 +72,7 @@ function Result({
           ))}
         </dl>
       )}
-      {estado !== "rechazada" && ruta && (
+      {estado !== "rechazada" && estado !== "papelera" && ruta && (
         <p className="mt-1 text-sm">
           <Link to={`/rutas/${ruta.id}`} className="text-brand underline">
             Ver la ruta
@@ -84,17 +90,22 @@ function Result({
           {result.error}
         </p>
       )}
-      {result.replacing && <p className="mt-1 text-sm">Reemplazando…</p>}
-      {result.reemplazable && !result.replacing && (
+      {result.busy && (
+        <p className="mt-1 text-sm">
+          {result.busy === "replace" ? "Reemplazando…" : "Restaurando…"}
+        </p>
+      )}
+      {(result.reemplazable || estado === "papelera") && !result.busy && (
         <button
           type="button"
           className={`${secondaryButton} mt-2`}
           onClick={(event) => {
             keepFocus(event.currentTarget);
-            onReplace();
+            if (estado === "papelera") onRestore();
+            else onReplace();
           }}
         >
-          Reemplazar
+          {estado === "papelera" ? "Restaurar" : "Reemplazar"}
         </button>
       )}
     </li>
@@ -139,6 +150,7 @@ function FileItem({
               result={result}
               timeZone={timeZone}
               onReplace={() => queue.replace(item.id, result.indice)}
+              onRestore={() => queue.restore(item.id, result.indice)}
             />
           ))}
         </ul>

@@ -7,9 +7,10 @@ import { jsonBlocks } from "../exports/json.ts";
 import { type ExportedRoute, routeIdentifier } from "../exports/model.ts";
 import { writeBlocks } from "../exports/stream.ts";
 import { loadFile } from "../imports/files.ts";
+import { routeTags } from "../tags/tags.ts";
 import { loadRoute, loadTrace } from "../tracks/statistics.ts";
 import type { RouteDefinition } from "./define.ts";
-import { routeParams } from "./tracks.ts";
+import { routeParams } from "./fields.ts";
 
 const TYPES = { gpx: "application/gpx+xml", json: "application/json" };
 
@@ -27,6 +28,8 @@ export function downloadRoutes({ db }: { db: Database }): RouteDefinition[] {
     const data: ExportedRoute = {
       appId: route.app_id,
       name: route.nombre,
+      notes: route.notas,
+      tags: (await routeTags(db, accountId, id)).map((tag) => tag.nombre),
       activity: route.actividad,
       start: trace.start,
       end: trace.end,

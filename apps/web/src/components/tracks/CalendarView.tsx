@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
-import { ACTIVITY_ICONS, ACTIVITY_LABELS, type Activity } from "../../tracks/activities.ts";
+import { ACTIVITY_ICONS, ACTIVITY_LABELS } from "../../tracks/activities.ts";
 import { addMonths, isDate, isMonth, longDate, monthGrid, monthName } from "../../tracks/dates.ts";
 import { withParams } from "../../tracks/filters.ts";
 import { formatDistanceShort, formatKilometers } from "../../tracks/format.ts";
@@ -60,7 +60,7 @@ function DayRoutes({
   timeZone,
 }: {
   day: string;
-  filters: Record<string, string>;
+  filters: Record<string, string | string[]>;
   timeZone: string;
 }) {
   const query = useRouteList({ ...filters, desde: day, hasta: day });
@@ -77,16 +77,16 @@ function DayRoutes({
 }
 
 export function CalendarView({
-  activity,
+  filters,
   timeZone,
 }: {
-  activity: Activity | undefined;
+  /** Actividad, texto y etiquetas: las fechas no se aplican. */
+  filters: Record<string, string | string[]>;
   timeZone: string;
 }) {
   const [params, setParams] = useSearchParams();
   const asked = params.get("mes");
   const month = asked !== null && isMonth(asked) ? asked : undefined;
-  const filters: Record<string, string> = activity ? { actividad: activity } : {};
   const query = useCalendar({ ...filters, ...(month ? { mes: month } : {}) });
   const { data } = query;
   const current = month ?? data?.mes;

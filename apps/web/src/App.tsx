@@ -12,7 +12,9 @@ import { HomePage } from "./pages/HomePage.tsx";
 import { ImportPage } from "./pages/ImportPage.tsx";
 import { LoginPage } from "./pages/LoginPage.tsx";
 import { NotFoundPage } from "./pages/NotFoundPage.tsx";
+import { TagsPage } from "./pages/TagsPage.tsx";
 import { TracksPage } from "./pages/TracksPage.tsx";
+import { TrashPage } from "./pages/TrashPage.tsx";
 
 // Aparte, para que el mapa y las gráficas no pesen en las demás páginas.
 const TrackPage = lazy(async () => ({
@@ -35,6 +37,8 @@ export function App() {
             <Route path="/cuenta" element={<AccountPage />} />
             <Route path="/importar" element={<ImportPage />} />
             <Route path="/rutas" element={<TracksPage />} />
+            <Route path="/etiquetas" element={<TagsPage />} />
+            <Route path="/papelera" element={<TrashPage />} />
             <Route
               path="/rutas/:id"
               element={
