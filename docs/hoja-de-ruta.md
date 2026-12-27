@@ -16,7 +16,7 @@ Seguimiento de lo que queda por hacer y de las decisiones que lo condicionan. Ac
 | 3 | `importacion-y-calculos` | Importar JSON y GPX, y calcular las cifras | Archivado el 27/12/2026 |
 | 4 | `historial-y-detalle` | Consultar y descargar rutas | Archivado el 27/12/2026 |
 | 5 | `edicion-y-papelera` | Editar, etiquetar, borrar y restaurar rutas | Archivado el 27/12/2026 |
-| 6 | `panel-estadisticas` | Evolución, reparto y récords | Pendiente |
+| 6 | `panel-estadisticas` | Evolución, reparto y récords | Explorado; falta la propuesta |
 
 ### 2. `cuentas-y-acceso`
 
@@ -64,7 +64,39 @@ Archivado el 27/12/2026. Las specs vigentes describen lo construido.
 - [ ] Evolución por semana, mes y año.
 - [ ] Vista anual del calendario.
 - [ ] Reparto por actividad y filtro por etiqueta.
-- [ ] Récords, como la ruta más larga o la de mayor desnivel.
+- [ ] Récords de distancia, tiempo activo y desnivel positivo.
+
+Explorado el 27/12/2026; falta escribir la propuesta. Decisiones acordadas:
+
+**Contenido**
+- **Cifras:** rutas, distancia, tiempo activo, desnivel positivo y media. La gráfica muestra una cada vez y empieza por la distancia.
+- **Media:** distancia sumada entre tiempo activo sumado, no la media de las medias. En min/km para correr, caminar y senderismo; en km/h para bicicleta y otras.
+- **Media con «Todas»:** no está disponible en la gráfica, que pasa a distancia. El reparto la muestra siempre por actividad.
+- **Periodos:** una semana o un mes por días, o un año por meses, con flechas para ir al anterior y al siguiente. Los totales y el reparto son del mismo periodo.
+- **Récords:** históricos; no dependen del periodo, pero sí de los filtros. Cada uno muestra la fecha y la actividad y enlaza con su ruta. En un empate gana la más antigua; sin valor, «—».
+
+**Filtros y ubicación**
+- **Filtros:** una actividad o «Todas», y varias etiquetas a la vez; la ruta debe tenerlas todas.
+- **Reparto:** respeta el periodo y las etiquetas, pero ignora el filtro de actividad y resalta la elegida.
+- **Ubicación:** en `/` con sesión; sin ella se mantiene la presentación. Modifica la spec `aplicacion-web`.
+- **Dirección:** guarda el periodo y los filtros, con las etiquetas por identificador. Ante un valor no válido, la API devuelve 400 y la web vuelve al mes actual, «Todas» y sin etiquetas.
+
+**Casos límite**
+- **Fechas:** la semana empieza en lunes. Una ruta que cruza la medianoche cuenta entera en el día en que empezó, según la zona horaria actual de la cuenta.
+- **Días o meses sin rutas:** barra a cero, y hueco en la media.
+- **Rutas sin altitud:** no suman desnivel ni compiten por su récord, y se avisa de cuántas son. Si ninguna la tiene, se muestra «—».
+- **Papelera:** sus rutas no cuentan hasta que se restauran.
+- **Estados:** se distinguen la cuenta sin rutas, que invita a importar; el periodo vacío; los filtros sin resultados, con un botón para quitarlos, y el error, con un botón para reintentar.
+- **Permisos:** solo rutas propias, también para el administrador. Una etiqueta ajena responde igual que una inexistente.
+
+**Enfoque técnico previsto:** sin tablas ni dependencias nuevas. Las cifras ya se guardan por ruta, y una ruta sin altitud tiene vacías la mínima y la máxima. Los totales se calculan al consultar y la API agrupa por días, sin depender de las tablas de zonas horarias de MariaDB.
+
+**Fuera de este cambio:** comparación con el periodo anterior, objetivos, mejores tiempos por distancia y exportación de estadísticas.
+
+**Por decidir antes de la propuesta**
+- [ ] Si al entrar sin destino se sigue yendo al historial, como ahora, o se va al panel.
+- [ ] Qué muestra la vista anual del calendario y dónde se sitúa.
+- [ ] Si una dirección con un valor no válido vuelve a la vista por defecto, como se acordó, o ignora solo ese filtro, como hace el historial.
 
 ## Mejoras técnicas pendientes
 
