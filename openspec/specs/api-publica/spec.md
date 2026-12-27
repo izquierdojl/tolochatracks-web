@@ -52,6 +52,11 @@ La API SHALL devolver todos los errores con un código estable, un mensaje en es
 - **WHEN** el cuerpo de la petición no es un JSON válido
 - **THEN** la API devuelve 400 con el código `INVALID_JSON`
 
+#### Scenario: Dirección mal codificada
+
+- **WHEN** un parámetro de la dirección contiene una secuencia no válida, como `%ZZ`
+- **THEN** la API devuelve 400 con el código `BAD_REQUEST`
+
 #### Scenario: Error inesperado
 
 - **WHEN** se produce un fallo interno
@@ -75,3 +80,31 @@ La API SHALL ofrecer su descripción en OpenAPI 3.1 y una página para consultar
 
 - **WHEN** una persona abre `/api/v1/docs`
 - **THEN** ve la documentación navegable sin que se pidan recursos a otros dominios
+
+### Requirement: Acceso declarado por operación
+
+Cada operación de la API SHALL declarar quién puede usarla, y esa condición SHALL figurar en su documentación. Solo SHALL ser públicos el estado del servicio, la documentación, el inicio y el cierre de sesión, y la consulta de la sesión propia.
+
+#### Scenario: Operación privada sin sesión
+
+- **WHEN** se pide sin sesión cualquier operación que no sea pública
+- **THEN** se responde 401 con el código `UNAUTHENTICATED`, antes de validar los datos enviados
+
+#### Scenario: Operaciones públicas
+
+- **WHEN** se comparan las operaciones públicas publicadas con esa lista
+- **THEN** no hay ninguna más
+
+#### Scenario: Acceso en la documentación
+
+- **WHEN** se consulta el documento OpenAPI
+- **THEN** cada operación privada indica que requiere sesión y las de administración lo mencionan
+
+### Requirement: Respuestas privadas sin caché
+
+La API SHALL indicar que las respuestas de las operaciones privadas y de sesión no se guarden en ninguna caché.
+
+#### Scenario: Datos de una cuenta
+
+- **WHEN** una persona consulta datos de su cuenta
+- **THEN** la respuesta lleva `Cache-Control: no-store`

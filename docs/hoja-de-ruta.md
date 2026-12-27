@@ -12,21 +12,21 @@ Seguimiento de lo que queda por hacer y de las decisiones que lo condicionan. Ac
 | Orden | Cambio | Contenido | Estado |
 |---|---|---|---|
 | 1 | `base-proyecto-y-ci` | Estructura, API y web mínimas, MariaDB, Docker y CI | Archivado el 27/12/2026 |
-| 2 | `cuentas-y-acceso` | Cuentas, sesiones y preferencias | **Siguiente** |
-| 3 | `importacion-y-calculos` | Importar JSON y GPX, y calcular las cifras | Pendiente |
+| 2 | `cuentas-y-acceso` | Cuentas, sesiones y preferencias | Archivado el 27/12/2026 |
+| 3 | `importacion-y-calculos` | Importar JSON y GPX, y calcular las cifras | **Siguiente** |
 | 4 | `historial-y-detalle` | Consultar, editar y descargar rutas | Pendiente |
 | 5 | `panel-estadisticas` | Evolución, reparto y récords | Pendiente |
 
 ### 2. `cuentas-y-acceso`
 
-- [ ] Crear el primer administrador desde la configuración de Docker.
-- [ ] Iniciar y cerrar sesión, con límite de intentos fallidos.
-- [ ] Que el administrador cree, desactive y elimine cuentas. No ve rutas ajenas y siempre queda un administrador activo.
-- [ ] Obligar a cambiar la contraseña temporal al entrar.
-- [ ] Guardar por cuenta la zona horaria (`Europe/Madrid` por defecto) y el tema.
-- [ ] Resolver las mejoras técnicas 1 y 2 de este documento.
+Archivado el 27/12/2026. Las specs vigentes describen lo construido.
 
-La autenticación requiere aprobación de una persona antes de implementarse.
+- [x] Crear el primer administrador desde la configuración de Docker.
+- [x] Iniciar y cerrar sesión, con límite de intentos fallidos.
+- [x] Que el administrador cree, desactive y elimine cuentas. No ve rutas ajenas y siempre queda un administrador activo.
+- [x] Obligar a cambiar la contraseña temporal al entrar.
+- [x] Guardar por cuenta la zona horaria (`Europe/Madrid` por defecto). El tema sigue en el navegador, por decisión de producto.
+- [x] Resolver las mejoras técnicas 1 y 2 de este documento.
 
 ### 3. `importacion-y-calculos`
 
@@ -56,8 +56,8 @@ Proceden de la verificación de `base-proyecto-y-ci`. Ninguna es crítica.
 
 | N.º | Mejora | Cuándo |
 |---|---|---|
-| 1 | [ ] Una dirección con parámetros mal codificada (`%ZZ`) devuelve 500 en lugar de 400 | En `cuentas-y-acceso`, antes de crear rutas con parámetros |
-| 2 | [ ] Si MariaDB rechaza la conexión, por ejemplo por la contraseña, el registro no indica el motivo | En `cuentas-y-acceso` |
+| 1 | [x] Una dirección con parámetros mal codificada (`%ZZ`) devuelve 500 en lugar de 400 | Resuelta en `cuentas-y-acceso` |
+| 2 | [x] Si MariaDB rechaza la conexión, por ejemplo por la contraseña, el registro no indica el motivo | Resuelta en `cuentas-y-acceso` |
 | 3 | [ ] Repetir la publicación de una versión antigua haría retroceder `latest` | Sin fecha |
 | 4 | [ ] Con varias fusiones muy seguidas en `main`, una publicación intermedia puede cancelarse | Sin fecha |
 | 5 | [ ] La web no avisa de una caída del servicio hasta la siguiente consulta | Sin fecha |
