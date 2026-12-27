@@ -1,0 +1,84 @@
+# Decisiones y tareas planeadas
+
+Seguimiento de lo que queda por hacer y de las decisiones que lo condicionan. Actualízalo al archivar un cambio o al tomar una decisión nueva.
+
+- **Las specs mandan:** lo ya construido se describe en `openspec/specs/`, no aquí.
+- **Decisiones de producto iniciales:** están completas en la [propuesta de `base-proyecto-y-ci`](../openspec/changes/archive/2026-12-27-base-proyecto-y-ci/proposal.md). Aquí solo se resumen.
+
+Última revisión: 27/12/2026.
+
+## Cambios planeados
+
+| Orden | Cambio | Contenido | Estado |
+|---|---|---|---|
+| 1 | `base-proyecto-y-ci` | Estructura, API y web mínimas, MariaDB, Docker y CI | Archivado el 27/12/2026 |
+| 2 | `cuentas-y-acceso` | Cuentas, sesiones y preferencias | **Siguiente** |
+| 3 | `importacion-y-calculos` | Importar JSON y GPX, y calcular las cifras | Pendiente |
+| 4 | `historial-y-detalle` | Consultar, editar y descargar rutas | Pendiente |
+| 5 | `panel-estadisticas` | Evolución, reparto y récords | Pendiente |
+
+### 2. `cuentas-y-acceso`
+
+- [ ] Crear el primer administrador desde la configuración de Docker.
+- [ ] Iniciar y cerrar sesión, con límite de intentos fallidos.
+- [ ] Que el administrador cree, desactive y elimine cuentas. No ve rutas ajenas y siempre queda un administrador activo.
+- [ ] Obligar a cambiar la contraseña temporal al entrar.
+- [ ] Guardar por cuenta la zona horaria (`Europe/Madrid` por defecto) y el tema.
+- [ ] Resolver las mejoras técnicas 1 y 2 de este documento.
+
+La autenticación requiere aprobación de una persona antes de implementarse.
+
+### 3. `importacion-y-calculos`
+
+- [ ] Importar JSON de TolochaTracks y GPX: hasta 25 MB por archivo y 50 archivos por subida.
+- [ ] Rechazar o avisar de lo no válido: GPX sin fechas, rutas sin finalizar y formatos posteriores al 3.
+- [ ] Detectar rutas repetidas, con opción de reemplazar. El JSON tiene prioridad sobre el GPX.
+- [ ] Guardar todos los puntos y el archivo original comprimido.
+- [ ] Portar los cálculos de la app y compararlos con rutas ficticias calculadas por el código Dart. **Es el mayor riesgo del proyecto.**
+
+### 4. `historial-y-detalle`
+
+- [ ] Historial en lista y calendario, con filtros y totales.
+- [ ] Detalle con mapa, cifras, gráficas y parciales, como mínimo lo que muestra la app.
+- [ ] Editar actividad, nombre, notas y etiquetas.
+- [ ] Descargar GPX, JSON y el archivo original.
+- [ ] Papelera de 30 días con restauración.
+
+### 5. `panel-estadisticas`
+
+- [ ] Evolución por semana, mes y año.
+- [ ] Reparto por actividad y filtro por etiqueta.
+- [ ] Récords, como la ruta más larga o la de mayor desnivel.
+
+## Mejoras técnicas pendientes
+
+Proceden de la verificación de `base-proyecto-y-ci`. Ninguna es crítica.
+
+| N.º | Mejora | Cuándo |
+|---|---|---|
+| 1 | [ ] Una dirección con parámetros mal codificada (`%ZZ`) devuelve 500 en lugar de 400 | En `cuentas-y-acceso`, antes de crear rutas con parámetros |
+| 2 | [ ] Si MariaDB rechaza la conexión, por ejemplo por la contraseña, el registro no indica el motivo | En `cuentas-y-acceso` |
+| 3 | [ ] Repetir la publicación de una versión antigua haría retroceder `latest` | Sin fecha |
+| 4 | [ ] Con varias fusiones muy seguidas en `main`, una publicación intermedia puede cancelarse | Sin fecha |
+| 5 | [ ] La web no avisa de una caída del servicio hasta la siguiente consulta | Sin fecha |
+| 6 | [ ] Faltan tests que validen el documento OpenAPI contra su esquema y abran la página de la API en un navegador | Sin fecha |
+
+## Mantenimiento
+
+- [ ] Publicar una versión con los arreglos posteriores a la `0.1.0`: parada durante el arranque, mensajes de validación en español y web bajo carpetas ocultas. Pueden salir con `cuentas-y-acceso`.
+- [ ] Decidir qué hacer con el [PR #2](https://github.com/izquierdojl/tolochatracks-web/pull/2), que sube TypeScript a la versión 7. No se puede fusionar mientras `typescript-eslint` no la admita.
+- [ ] Decidir si hace falta imagen para ARM64. Hoy solo se construye para AMD64.
+
+## Decisiones posteriores a la propuesta inicial
+
+| Fecha | Decisión |
+|---|---|
+| 27/12/2026 | Los commits no llevan la firma `Co-Authored-By`. |
+| 27/12/2026 | Los mensajes de validación son propios y en español; la traducción de Zod queda como respaldo. |
+| 27/12/2026 | Ante una parada, la migración en curso termina y no empieza la siguiente. Una de más de 10 segundos puede quedar cortada, porque Docker fuerza el cierre. |
+
+## Fuera de la primera versión
+
+Sincronización con la app Flutter, rutas compartidas, alta manual, planificador, mapa con todas las rutas, fotos, equipamiento y formatos FIT, TCX y KML.
+
+El mapa con todas las rutas es el candidato natural tras `panel-estadisticas`.
