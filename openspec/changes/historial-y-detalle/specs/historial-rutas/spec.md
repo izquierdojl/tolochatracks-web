@@ -1,0 +1,202 @@
+# Spec Delta
+
+## Purpose
+
+Permite a cada persona encontrar y repasar las rutas de su cuenta, en lista o en calendario, y saber cuánto suman las que cumplen un filtro.
+
+## ADDED Requirements
+
+### Requirement: Listado de rutas
+
+La API SHALL devolver las rutas de la cuenta de la sesión, de la más reciente a la más antigua y por páginas de 25. De cada una SHALL indicar identificador, nombre, actividad, inicio, distancia, tiempo activo, velocidad media total, desnivel positivo y miniatura.
+
+#### Scenario: Páginas
+
+- **WHEN** una cuenta tiene 60 rutas, dos de ellas con el mismo inicio, y se piden todas las páginas
+- **THEN** se reciben 25, 25 y 10 rutas en orden, sin repetir ni omitir ninguna
+
+#### Scenario: Importar entre dos páginas
+
+- **WHEN** se importa una ruta más reciente después de pedir la primera página
+- **THEN** la segunda continúa donde acabó la primera
+
+#### Scenario: Cuenta sin rutas
+
+- **WHEN** la cuenta no tiene rutas
+- **THEN** se recibe una lista vacía con los totales a 0
+
+#### Scenario: Página no válida
+
+- **WHEN** se pide una página con una referencia que la API no ha dado
+- **THEN** se responde 400 con el código `VALIDATION_ERROR`
+
+### Requirement: Filtros
+
+El listado SHALL poder limitarse a una actividad y a un intervalo de fechas, ambas incluidas. El día de una ruta SHALL ser el de su inicio en la zona horaria de la cuenta.
+
+#### Scenario: Actividad y fechas
+
+- **WHEN** se pide una actividad entre dos fechas
+- **THEN** solo se reciben las rutas de esa actividad que empezaron en esos días, incluidos el primero y el último
+
+#### Scenario: Medianoche en la zona de la cuenta
+
+- **WHEN** una ruta empezó a las 23:30 UTC del 30 de abril y la cuenta usa `Europe/Madrid`
+- **THEN** pertenece al 1 de mayo
+
+#### Scenario: Cambio de hora
+
+- **WHEN** se filtra por el día en que cambia la hora
+- **THEN** se reciben todas las rutas de ese día, aunque dure 23 o 25 horas
+
+#### Scenario: Cambio de zona horaria
+
+- **WHEN** la persona cambia la zona horaria de su cuenta
+- **THEN** las rutas se reparten por días según la nueva
+
+#### Scenario: Fechas no válidas
+
+- **WHEN** una fecha no existe o la inicial es posterior a la final
+- **THEN** se responde 400 con el código `VALIDATION_ERROR` y el campo afectado
+
+### Requirement: Totales
+
+El listado SHALL incluir el número de rutas, la distancia, el tiempo activo y el desnivel positivo de todas las que cumplen el filtro, no solo de las de la página.
+
+#### Scenario: Totales de lo filtrado
+
+- **WHEN** 60 rutas cumplen el filtro y se pide la primera página
+- **THEN** los totales suman las 60
+
+### Requirement: Consulta del calendario
+
+La API SHALL devolver, para un mes y con el filtro de actividad opcional, los totales y los días con rutas. De cada día SHALL indicar cuántas rutas hay, sus actividades y la distancia total.
+
+#### Scenario: Mes con rutas
+
+- **WHEN** se pide un mes con dos rutas el mismo día y otra en un día distinto
+- **THEN** se reciben esos dos días con sus sumas, y los totales del mes
+
+#### Scenario: Mes sin indicar
+
+- **WHEN** no se indica el mes
+- **THEN** se recibe el de la ruta más reciente que cumple el filtro o, si no hay ninguna, el actual en la zona horaria de la cuenta
+
+#### Scenario: Mes vacío
+
+- **WHEN** se pide un mes sin rutas
+- **THEN** se recibe sin días y con los totales a 0
+
+### Requirement: Miniatura
+
+El sistema SHALL guardar al importar o reemplazar una ruta la forma de su recorrido, con un máximo de 201 puntos en posiciones relativas y sin coordenadas geográficas.
+
+#### Scenario: Miniatura de una ruta
+
+- **WHEN** se importa una ruta con desplazamiento
+- **THEN** el listado incluye su miniatura, que conserva las proporciones y no contiene latitudes ni longitudes
+
+#### Scenario: Miniatura al reemplazar
+
+- **WHEN** se reemplaza una ruta por otra versión con un recorrido distinto
+- **THEN** la miniatura es la de la nueva
+
+#### Scenario: Ruta sin forma
+
+- **WHEN** todos los puntos que cuentan están en el mismo lugar
+- **THEN** la ruta se importa y queda sin miniatura
+
+### Requirement: Privacidad del historial
+
+El listado, los totales y el calendario SHALL incluir solo rutas de la cuenta de la sesión, también si es administradora.
+
+#### Scenario: Rutas de otra cuenta
+
+- **WHEN** dos cuentas tienen rutas el mismo día y una de ellas, administradora, consulta el listado y el calendario
+- **THEN** solo recibe las suyas, y los totales no incluyen las de la otra
+
+### Requirement: Página del historial
+
+La web SHALL mostrar las rutas agrupadas por meses, con su miniatura y sus cifras en el formato de la app, los totales y un enlace al detalle de cada una.
+
+#### Scenario: Ver el historial
+
+- **WHEN** una persona con rutas abre la página
+- **THEN** ve los totales y sus rutas con nombre o actividad, fecha, distancia, tiempo activo y velocidad media, y cada una lleva a su detalle
+
+#### Scenario: Cargar más
+
+- **WHEN** hay más rutas de las mostradas y pulsa «Cargar más»
+- **THEN** se añaden las siguientes sin perder las anteriores ni el foco
+
+#### Scenario: Historial vacío
+
+- **WHEN** la cuenta no tiene rutas
+- **THEN** se explica y se ofrece importar
+
+#### Scenario: Sin miniatura
+
+- **WHEN** una ruta no tiene miniatura
+- **THEN** se ve el icono de su actividad
+
+#### Scenario: Fallo al cargar el historial
+
+- **WHEN** falla la consulta
+- **THEN** se ve el error con la opción «Reintentar»
+
+### Requirement: Filtros en la página
+
+La web SHALL permitir filtrar por actividad y fechas, con accesos a «Este mes» y «Este año», y SHALL conservar los filtros en la dirección de la página.
+
+#### Scenario: Filtrar y volver
+
+- **WHEN** se filtra, se abre una ruta y se vuelve atrás
+- **THEN** los filtros y los resultados siguen aplicados, también al recargar
+
+#### Scenario: Filtro sin resultados
+
+- **WHEN** ninguna ruta cumple el filtro
+- **THEN** se indica y se ofrece quitarlo
+
+#### Scenario: Dirección manipulada
+
+- **WHEN** la dirección contiene una actividad o una fecha no válida
+- **THEN** ese filtro se ignora y la página funciona
+
+### Requirement: Calendario en la página
+
+La web SHALL mostrar un mes en cuadrícula, de lunes a domingo, con las actividades y la distancia de cada día, y SHALL permitir cambiar de mes y ver debajo las rutas del día elegido.
+
+#### Scenario: Elegir un día
+
+- **WHEN** se pulsa un día con rutas
+- **THEN** aparecen debajo, también si solo hay una, y cada una lleva a su detalle
+
+#### Scenario: Cambiar de mes
+
+- **WHEN** se pasa al mes anterior o al siguiente
+- **THEN** cambian los días y los totales, y la dirección conserva el mes
+
+#### Scenario: Filtros del calendario
+
+- **WHEN** se pasa de la lista al calendario con actividad y fechas elegidas
+- **THEN** se mantiene la actividad y las fechas no se aplican, y al volver a la lista siguen elegidas
+
+### Requirement: Historial accesible
+
+El historial SHALL poder usarse con teclado, desde 360 píxeles de ancho y con lector de pantalla.
+
+#### Scenario: Historial con teclado
+
+- **WHEN** se usa solo el teclado
+- **THEN** se puede filtrar, cambiar de vista y de mes, elegir un día y abrir una ruta con el foco visible
+
+#### Scenario: Historial en el móvil
+
+- **WHEN** se ven la lista y el calendario a 360 píxeles, con nombres largos
+- **THEN** no hay desplazamiento horizontal y se distinguen los días con rutas
+
+#### Scenario: Días descritos
+
+- **WHEN** un lector de pantalla recorre el calendario
+- **THEN** cada día con rutas anuncia su fecha, cuántas hay, sus actividades y la distancia
