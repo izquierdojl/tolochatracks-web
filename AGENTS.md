@@ -1,0 +1,99 @@
+# AGENTS.md: TolochaTracks-web
+
+Reglas del proyecto para personas y agentes. Responde en español. Si una petición contradice este documento o una spec, para y consulta.
+
+## Objetivo
+
+TolochaTracks-web es una aplicación autoalojada, con API y web, para archivar, consultar y analizar rutas GPS. La usan varias personas con cuentas privadas: cada una ve solo sus rutas.
+
+Complementa a la app Android [TolochaTracks](https://github.com/izquierdojl/tolochatracks), que graba las rutas y las exporta en GPX y JSON. La web debe mostrar como mínimo lo que ya muestra la app. En el futuro la app sincronizará con esta API; esa sincronización todavía no está en el alcance.
+
+El nombre viene de la sierra de Tolocha, en el Bajo Aragón. Los montes y los pinos inspiran la imagen.
+
+## Forma de trabajo
+
+Los cambios siguen OpenSpec: las specs vigentes están en `openspec/specs/` y los cambios en curso en `openspec/changes/`.
+
+1. `/os-explore` y `/os-propose`: aclarar y escribir la propuesta.
+2. Una persona revisa la propuesta.
+3. `/os-apply` y `/os-verify`: implementar y verificar.
+4. Una persona lee el informe de verificación.
+5. `/os-archive`: archivar el cambio.
+
+- No implementes nada sin un cambio aprobado ni reduzcas el alcance de una spec. Si algo es ambiguo, pregunta.
+- Las restricciones para los documentos están en `openspec/config.yaml`. Los modelos de cada fase, en `sdd.config.yaml` (aplicar con `sdd sync`).
+- La hoja de ruta y las decisiones de producto acordadas están en el `proposal.md` de `base-proyecto-y-ci`, dentro de `openspec/changes/` o, una vez archivado, de `openspec/changes/archive/`. Léelas antes de proponer un cambio.
+
+Requieren aprobación de una persona: dependencias nuevas, cambios de autenticación, migraciones destructivas y cambios en la configuración de GitHub.
+
+## Stack
+
+| Parte | Decisión |
+|---|---|
+| Base | Node.js 26 LTS, TypeScript strict, npm workspaces |
+| API | Express 5, Zod, OpenAPI 3.1 generado desde los esquemas |
+| Datos | MariaDB 12.3 LTS, Kysely, `mysql2` |
+| Web | React, Vite, Tailwind CSS 4; Leaflet para mapas y Recharts para gráficas |
+| Tests | Vitest, Supertest y Playwright |
+| Despliegue | Una imagen Docker con API y web, y MariaDB con `docker compose` |
+
+No cambies estas piezas sin decisión explícita y sin actualizar este documento.
+
+## Estructura
+
+```text
+apps/api/   API y servidor de la web
+apps/web/   interfaz
+e2e/        tests de navegador
+scripts/    versiones y comprobaciones
+docs/       guías
+```
+
+- La lógica de negocio vive en funciones o servicios comprobables, no en los controladores ni en los componentes.
+- La web usa la misma API pública que usará la app: sin atajos ni acceso propio a los datos.
+
+## Datos y privacidad
+
+- Las rutas son datos personales: revelan domicilios y horarios. Toda consulta de datos de una cuenta filtra por su propietario, y cada operación tiene un test que comprueba que otra cuenta no accede.
+- El administrador gestiona cuentas, pero la aplicación no le muestra rutas ajenas.
+- No registres contraseñas, tokens, coordenadas ni contenido de archivos.
+- Sin telemetría ni recursos de terceros. La única excepción son las teselas del mapa, que se pueden desactivar.
+- No uses rutas reales en tests ni en ejemplos: el repositorio es público. Genera recorridos ficticios.
+
+## Base de datos
+
+- Es MariaDB, no MySQL: no uses sintaxis exclusiva de MySQL y prueba contra MariaDB real.
+- El esquema cambia solo con migraciones que incluyen `up` y `down`, con un único cambio de esquema en cada una.
+- No modifiques una migración ya publicada; crea otra.
+- Guarda los instantes en UTC. La zona horaria de la cuenta se aplica al mostrar y al agrupar por días.
+
+## Cálculos de rutas
+
+- Unidades internas: metros, segundos y metros por segundo. Se convierten solo al mostrar.
+- La referencia es `lib/core/calculos/calculos_ruta.dart` de la app. Para los mismos datos, app y web deben dar las mismas cifras.
+- Se guardan todos los puntos. Los filtros de calidad se aplican al calcular, nunca al importar.
+
+## Interfaz
+
+- Textos en español, tema claro y oscuro, y uso correcto desde 360 píxeles de ancho.
+- Usa las variables de color del tema, nunca colores sueltos en los componentes.
+- Cada pantalla contempla los estados de carga, vacío y error, y se puede manejar con teclado.
+
+## Tests
+
+- Son obligatorios. Cada escenario de una spec tiene al menos un test, con el nombre del escenario en el suyo.
+- Al corregir un error, añade antes un test que lo reproduzca.
+- No desactives ni relajes un test para que pase la CI.
+- Antes de dar por terminada una tarea, ejecuta `npm run verify`. Si toca la base de datos, también `npm run test:integration`; si toca la interfaz, `npm run test:e2e`.
+- Informa de lo que no hayas podido comprobar.
+
+Estos comandos los crea el cambio `base-proyecto-y-ci`.
+
+## Git y publicación
+
+- `dev` es la rama de integración y la predeterminada: todo va ahí salvo que se indique otra cosa. En cada cambio, la persona responsable decide si se usa una rama nueva.
+- `main` está protegida: solo recibe PR y cada fusión publica la imagen Docker. La fusión la decide una persona.
+- Un PR a `main` sube la versión y supera la CI completa. Un envío a `dev` pasa la CI mínima.
+- Nunca fuerces envíos a `main` ni a `dev`, ni te saltes las comprobaciones.
+- Commits en español con el formato `tipo: descripción`, por ejemplo `feat: añade el calendario de rutas`.
+- No subas `.env`, contraseñas ni datos personales.

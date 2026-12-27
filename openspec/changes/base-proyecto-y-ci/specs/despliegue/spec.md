@@ -1,0 +1,76 @@
+# Spec Delta
+
+## Purpose
+
+Permite instalar y actualizar TolochaTracks en un servidor propio con Docker, con una configuración segura por defecto y sin perder datos.
+
+## ADDED Requirements
+
+### Requirement: Arranque con Docker Compose
+
+El proyecto SHALL poder instalarse con `docker compose` a partir de un archivo de configuración de ejemplo, con la aplicación y MariaDB como servicios.
+
+#### Scenario: Primera instalación
+
+- **WHEN** una persona copia la configuración de ejemplo, define las contraseñas y levanta los servicios
+- **THEN** la aplicación queda en estado saludable y la web y la API responden en el mismo puerto
+
+#### Scenario: Falta una contraseña
+
+- **WHEN** se levantan los servicios sin definir una contraseña obligatoria
+- **THEN** no arranca ningún servicio y el mensaje nombra la variable que falta
+
+### Requirement: Conservación de los datos
+
+Los datos de MariaDB SHALL conservarse al reiniciar, recrear o actualizar los contenedores.
+
+#### Scenario: Recrear los contenedores
+
+- **WHEN** se eliminan los contenedores sin borrar el volumen y se vuelven a crear
+- **THEN** los datos guardados siguen disponibles
+
+### Requirement: Exposición mínima
+
+La instalación por defecto SHALL publicar la aplicación solo en el propio equipo, SHALL NOT publicar el puerto de MariaDB y SHALL ejecutar la aplicación sin privilegios de administrador.
+
+#### Scenario: Puertos publicados
+
+- **WHEN** los servicios están en marcha con la configuración de ejemplo
+- **THEN** solo es accesible el puerto de la aplicación y únicamente desde el propio equipo
+
+#### Scenario: Usuario del proceso
+
+- **WHEN** se consulta el usuario del proceso de la aplicación en su contenedor
+- **THEN** no es el administrador
+
+### Requirement: Configuración validada
+
+La aplicación SHALL validar su configuración antes de arrancar y SHALL NOT mostrar valores secretos en mensajes ni registros.
+
+#### Scenario: Configuración no válida
+
+- **WHEN** una variable obligatoria falta o tiene un valor no válido
+- **THEN** la aplicación termina con error y enumera los nombres de todas las variables afectadas
+
+#### Scenario: Secretos protegidos
+
+- **WHEN** la aplicación arranca o falla por configuración o por conexión
+- **THEN** ni los mensajes ni los registros contienen contraseñas
+
+### Requirement: Parada ordenada
+
+La aplicación SHALL terminar las peticiones en curso y cerrar sus conexiones cuando Docker solicite la parada, en menos de 10 segundos.
+
+#### Scenario: Parada con una petición en curso
+
+- **WHEN** se detiene el contenedor mientras se atiende una petición breve
+- **THEN** la petición recibe su respuesta y el proceso termina sin error
+
+### Requirement: Guía de instalación
+
+El proyecto SHALL documentar en español la instalación, la actualización, la copia de seguridad, la restauración y la vuelta a una versión anterior.
+
+#### Scenario: Copia y restauración
+
+- **WHEN** se siguen los comandos documentados para copiar los datos y restaurarlos en una instalación vacía
+- **THEN** la instalación restaurada contiene los mismos datos
