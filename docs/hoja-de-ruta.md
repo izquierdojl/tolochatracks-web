@@ -15,7 +15,7 @@ Seguimiento de lo que queda por hacer y de las decisiones que lo condicionan. Ac
 | 2 | `cuentas-y-acceso` | Cuentas, sesiones y preferencias | Archivado el 27/12/2026 |
 | 3 | `importacion-y-calculos` | Importar JSON y GPX, y calcular las cifras | Archivado el 27/12/2026 |
 | 4 | `historial-y-detalle` | Consultar y descargar rutas | Archivado el 27/12/2026 |
-| 5 | `edicion-y-papelera` | Editar, etiquetar, borrar y restaurar rutas | Pendiente |
+| 5 | `edicion-y-papelera` | Editar, etiquetar, borrar y restaurar rutas | Archivado el 27/12/2026 |
 | 6 | `panel-estadisticas` | Evolución, reparto y récords | Pendiente |
 
 ### 2. `cuentas-y-acceso`
@@ -50,15 +50,14 @@ Archivado el 27/12/2026. Las specs vigentes describen lo construido.
 
 ### 5. `edicion-y-papelera`
 
-- [ ] Editar actividad, nombre, notas y etiquetas.
-- [ ] Buscar por texto y filtrar por etiqueta.
-- [ ] Papelera de 30 días con restauración.
+Archivado el 27/12/2026. Las specs vigentes describen lo construido.
 
-Además, debe resolver:
-
-- **Actividad corregida al reemplazar:** hoy el reemplazo toma la actividad del archivo y perdería la que la persona haya corregido.
-- **Restaurar desde la importación:** qué ocurre al importar una ruta que está en la papelera.
-- **Original compartido con la papelera:** un archivo con varias rutas no se puede borrar mientras lo use alguna, también si está en la papelera.
+- [x] Editar actividad, nombre, notas y etiquetas. Cambiar la actividad recalcula las cifras.
+- [x] Buscar por texto y filtrar por etiqueta.
+- [x] Papelera de 30 días con restauración, borrado definitivo y purga automática.
+- [x] Actividad corregida al reemplazar: se conserva la corregida a mano.
+- [x] Restaurar desde la importación: una ruta de la papelera vuelve con sus datos, y un JSON sobre un GPX la actualiza.
+- [x] Original compartido con la papelera: se conserva mientras lo use alguna ruta, también si está en la papelera.
 
 ### 6. `panel-estadisticas`
 
@@ -98,6 +97,10 @@ Proceden de la verificación de `base-proyecto-y-ci`. Ninguna es crítica.
 | 27/12/2026 | El límite de la importación es de 100 archivos por subida, en lugar de los 50 previstos. Siguen siendo 25 MB por archivo. |
 | 27/12/2026 | Al entrar sin destino se va al historial, no a la portada. |
 | 27/12/2026 | El cambio 4 se divide en dos: `historial-y-detalle`, de consulta, y `edicion-y-papelera`, para editar, etiquetar y borrar. |
+| 27/12/2026 | La selección múltiple sirve solo para etiquetar y borrar, con las rutas cargadas en la lista y un máximo de 100. |
+| 27/12/2026 | Las etiquetas se crean al usarlas y se gestionan en una página. Hasta 40 caracteres y 20 por ruta; no distinguen mayúsculas, sí acentos. |
+| 27/12/2026 | Las descargas en GPX y JSON incluyen nombre, notas y etiquetas. La web avisa de que se comparten las notas. |
+| 27/12/2026 | La purga de la papelera corre al arrancar y cada hora. Una ruta deja de ser accesible a los 30 días, aunque no se haya purgado. |
 
 ## Fuera de la primera versión
 

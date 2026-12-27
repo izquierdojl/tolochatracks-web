@@ -239,7 +239,7 @@ La web SHALL ofrecer a quien tenga la sesión iniciada una página para elegir y
 
 ### Requirement: Resultado de la importación
 
-La web SHALL mostrar para cada ruta si se ha importado, reemplazado, omitido por repetida o rechazado, con el motivo y los avisos. De las importadas y reemplazadas SHALL mostrar fecha, actividad, distancia y tiempo activo.
+La web SHALL mostrar para cada ruta si se ha importado, reemplazado, omitido por repetida, encontrado en la papelera, restaurado o rechazado, con el motivo y los avisos. De las importadas, reemplazadas y restauradas SHALL mostrar fecha, actividad, distancia y tiempo activo.
 
 #### Scenario: Ruta importada
 
@@ -259,7 +259,12 @@ La web SHALL mostrar para cada ruta si se ha importado, reemplazado, omitido por
 #### Scenario: Resumen final
 
 - **WHEN** terminan todos los archivos
-- **THEN** se anuncia cuántas rutas se han importado, reemplazado, omitido y rechazado
+- **THEN** se anuncia cuántas rutas se han importado, reemplazado, omitido y rechazado y, si las hay, cuántas están en la papelera y cuántas se han restaurado
+
+#### Scenario: Ruta en la papelera
+
+- **WHEN** la ruta de un archivo está en la papelera
+- **THEN** el resultado lo indica, ofrece «Restaurar» y no enlaza con el detalle
 
 ### Requirement: Reemplazar desde la web
 
@@ -320,7 +325,7 @@ La página de importación SHALL poder usarse con teclado, desde 360 píxeles de
 
 ### Requirement: Acceso al historial y al detalle
 
-La web SHALL mostrar en la navegación el enlace «Rutas» a quien tenga la sesión iniciada, y SHALL enlazar con su detalle cada ruta importada, reemplazada o repetida en el resultado de una importación.
+La web SHALL mostrar en la navegación el enlace «Rutas» a quien tenga la sesión iniciada, y SHALL enlazar con su detalle cada ruta importada, reemplazada, restaurada o repetida en el resultado de una importación. Desde el historial SHALL enlazar con las páginas de etiquetas y de la papelera.
 
 #### Scenario: Enlace «Rutas»
 
@@ -331,6 +336,11 @@ La web SHALL mostrar en la navegación el enlace «Rutas» a quien tenga la sesi
 
 - **WHEN** termina la importación de una ruta nueva o repetida
 - **THEN** su resultado incluye un enlace que abre el detalle
+
+#### Scenario: Del historial a etiquetas y papelera
+
+- **WHEN** se abre el historial, también sin rutas
+- **THEN** hay enlaces a «Etiquetas» y «Papelera», y ambas páginas enlazan con el historial
 
 ### Requirement: Peticiones a terceros
 
@@ -345,3 +355,22 @@ La web SHALL NOT pedir nada a otros dominios, salvo las imágenes de fondo del m
 
 - **WHEN** se carga una imagen del mapa
 - **THEN** la petición indica la dirección de la instalación, pero no la de la ruta que se está viendo
+
+### Requirement: Restaurar desde la importación
+
+La web SHALL permitir restaurar cada ruta que la importación encuentre en la papelera, sin volver a elegir el archivo mientras siga abierta la página.
+
+#### Scenario: Restaurar una de la papelera
+
+- **WHEN** se pulsa «Restaurar» en una ruta que está en la papelera
+- **THEN** su resultado pasa a restaurada, con sus cifras y un enlace al detalle, sin cambiar los demás
+
+#### Scenario: Aviso de la actualización
+
+- **WHEN** la ruta restaurada se actualiza con el JSON
+- **THEN** el resultado lo indica
+
+#### Scenario: Fallo al restaurar
+
+- **WHEN** la ruta ya no está en la papelera al pulsar «Restaurar»
+- **THEN** se ve el motivo en ese resultado y los demás no cambian
