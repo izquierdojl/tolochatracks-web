@@ -84,6 +84,17 @@ function operation(route: RouteDefinition): JsonObject {
           },
         }
       : {}),
+    ...(route.rawBody
+      ? {
+          requestBody: {
+            required: true,
+            description: `El archivo, tal cual. Como máximo, ${route.rawBody.limit} bytes.`,
+            content: {
+              "application/octet-stream": { schema: { type: "string", format: "binary" } },
+            },
+          },
+        }
+      : {}),
     responses,
   };
 }

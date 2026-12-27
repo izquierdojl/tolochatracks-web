@@ -144,7 +144,7 @@ export async function deleteAccount(
         { field: "correo", message: "No coincide con el de la cuenta" },
       ]);
     }
-    // Las sesiones, y más adelante las rutas, se borran en cascada.
+    // Las sesiones, las rutas y sus archivos se borran en cascada.
     await trx.deleteFrom("cuentas").where("id", "=", id).execute();
   });
 }

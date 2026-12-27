@@ -32,6 +32,8 @@ interface BaseRoute {
   path: string;
   summary: string;
   body?: z.ZodType;
+  /** El cuerpo es un archivo, tal cual, en lugar de un JSON. `limit`, en bytes. */
+  rawBody?: { limit: number };
   query?: z.ZodObject;
   params?: z.ZodObject;
   responses: Record<number, ResponseSpec>;
@@ -110,11 +112,21 @@ function guard(route: RouteDefinition, guards: Guards): RequestHandler {
 export function registerRoutes(router: Router, routes: RouteDefinition[], guards: Guards): void {
   const json = express.json();
   for (const route of routes) {
-    router[route.method](route.path, guard(route, guards), json, async (req, res) => {
+    // Se lee después de comprobar la identidad, y sin descomprimir.
+    const reader = route.rawBody
+      ? express.raw({ type: () => true, limit: route.rawBody.limit, inflate: false })
+      : json;
+    router[route.method](route.path, guard(route, guards), reader, async (req, res) => {
       const input = {
         params: route.params ? parse(route.params, req.params, "params") : undefined,
         query: route.query ? parse(route.query, req.query, "query") : undefined,
-        body: route.body ? parse(route.body, req.body, "body") : undefined,
+        body: route.rawBody
+          ? Buffer.isBuffer(req.body)
+            ? req.body
+            : Buffer.alloc(0)
+          : route.body
+            ? parse(route.body, req.body, "body")
+            : undefined,
       };
       if (route.access === "public") await route.handler(input, req, res);
       else await route.handler({ ...input, identity: res.locals.identity as Identity }, req, res);

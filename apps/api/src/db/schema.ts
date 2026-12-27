@@ -1,4 +1,5 @@
 import type { ColumnType, Generated } from "kysely";
+import type { Activity } from "../calculations/types.ts";
 
 /** MariaDB devuelve 0 y 1: se convierten al leer la cuenta, en un único lugar. */
 export type Bool = ColumnType<number | boolean, boolean, boolean>;
@@ -28,7 +29,62 @@ export interface SessionsTable {
   usada_en: Date;
 }
 
+export type FileKind = "original" | "trazado";
+
+export interface FilesTable {
+  id: Generated<number>;
+  cuenta_id: number;
+  tipo: FileKind;
+  /** Tamaño sin comprimir. */
+  bytes: number;
+  creado_en: Date;
+}
+
+export interface FilePartsTable {
+  archivo_id: number;
+  numero: number;
+  datos: Buffer;
+}
+
+export interface RoutesTable {
+  id: Generated<number>;
+  cuenta_id: number;
+  original_id: number;
+  trazado_id: number;
+  origen: "json" | "gpx";
+  app_id: string | null;
+  actividad: Activity;
+  nombre: string | null;
+  inicio: Date;
+  fin: Date;
+  primer_punto_en: Date;
+  ultimo_punto_en: Date;
+  primera_lat: number;
+  primera_lon: number;
+  ultima_lat: number;
+  ultima_lon: number;
+  /** Metros y m/s. */
+  distancia: number;
+  velocidad_media: number;
+  velocidad_maxima: number;
+  desnivel_positivo: number;
+  desnivel_negativo: number;
+  velocidad_media_total: number | null;
+  velocidad_media_movimiento: number | null;
+  altitud_minima: number | null;
+  altitud_maxima: number | null;
+  tiempo_activo_ms: number;
+  tiempo_total_ms: number;
+  puntos: number;
+  puntos_validos: number;
+  calculo_version: number;
+  importada_en: Date;
+}
+
 export interface Schema {
   cuentas: AccountsTable;
   sesiones: SessionsTable;
+  archivos: FilesTable;
+  archivos_partes: FilePartsTable;
+  rutas: RoutesTable;
 }

@@ -203,13 +203,15 @@ describe("Migraciones reversibles", () => {
   });
 });
 
-describe("Migraciones de cuentas y sesiones", () => {
+describe("Migraciones de cuentas, sesiones y rutas", () => {
   it("Ida y vuelta: las migraciones reales dejan el mismo esquema", async () => {
     const { logger } = memoryLogger();
     await migrateToLatest(db, realMigrations, logger);
     const first = await schema();
     const tables = first.columns.map((column) => (column as { table_name: string }).table_name);
-    expect(new Set(tables)).toEqual(new Set(["cuentas", "sesiones"]));
+    expect(new Set(tables)).toEqual(
+      new Set(["cuentas", "sesiones", "archivos", "archivos_partes", "rutas"]),
+    );
 
     while (await revertLast(db, realMigrations));
     expect((await schema()).columns).toEqual([]);

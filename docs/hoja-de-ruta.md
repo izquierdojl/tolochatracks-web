@@ -30,7 +30,7 @@ Archivado el 27/12/2026. Las specs vigentes describen lo construido.
 
 ### 3. `importacion-y-calculos`
 
-- [ ] Importar JSON de TolochaTracks y GPX: hasta 25 MB por archivo y 50 archivos por subida.
+- [ ] Importar JSON de TolochaTracks y GPX: hasta 25 MB por archivo y 100 archivos por subida.
 - [ ] Rechazar o avisar de lo no válido: GPX sin fechas, rutas sin finalizar y formatos posteriores al 3.
 - [ ] Detectar rutas repetidas, con opción de reemplazar. El JSON tiene prioridad sobre el GPX.
 - [ ] Guardar todos los puntos y el archivo original comprimido.
@@ -76,6 +76,7 @@ Proceden de la verificación de `base-proyecto-y-ci`. Ninguna es crítica.
 | 27/12/2026 | Los commits no llevan la firma `Co-Authored-By`. |
 | 27/12/2026 | Los mensajes de validación son propios y en español; la traducción de Zod queda como respaldo. |
 | 27/12/2026 | Ante una parada, la migración en curso termina y no empieza la siguiente. Una de más de 10 segundos puede quedar cortada, porque Docker fuerza el cierre. |
+| 27/12/2026 | El límite de la importación es de 100 archivos por subida, en lugar de los 50 previstos. Siguen siendo 25 MB por archivo. |
 
 ## Fuera de la primera versión
 

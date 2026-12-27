@@ -39,19 +39,20 @@ interface ErrorBody {
 
 export async function api<T = void>(
   path: string,
-  options: { method?: string; body?: unknown } = {},
+  options: { method?: string; body?: unknown; timeoutMs?: number } = {},
 ): Promise<T> {
+  const { body: sent } = options;
   let response: Response;
   try {
     response = await fetch(`/api/v1${path}`, {
       method: options.method ?? "GET",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-      ...(options.body === undefined
+      signal: AbortSignal.timeout(options.timeoutMs ?? TIMEOUT_MS),
+      ...(sent === undefined
         ? {}
-        : {
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(options.body),
-          }),
+        : sent instanceof Blob
+          ? // Un archivo viaja tal cual.
+            { headers: { "Content-Type": "application/octet-stream" }, body: sent }
+          : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(sent) }),
     });
   } catch {
     throw new ApiError(0, "NETWORK_ERROR", "No se puede conectar con el servicio");
@@ -62,6 +63,14 @@ export async function api<T = void>(
   if (response.ok && body !== undefined) return body as T;
 
   const { error } = (body ?? {}) as ErrorBody;
+  // Sin el formato de la API, lo ha rechazado un proxy antes de llegar a ella.
+  if (response.status === 413 && !error?.code) {
+    throw new ApiError(
+      413,
+      "PROXY_TOO_LARGE",
+      "El servidor no admite archivos tan grandes. Si usa un proxy, hay que subir su límite",
+    );
+  }
   const code = error?.code ?? "UNKNOWN_ERROR";
   if (ACCESS_CODES.has(code)) reportAccessError(code);
   throw new ApiError(

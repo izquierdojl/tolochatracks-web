@@ -7,6 +7,7 @@ import { AccountPage } from "./pages/AccountPage.tsx";
 import { AccountsPage } from "./pages/AccountsPage.tsx";
 import { ChangePasswordPage } from "./pages/ChangePasswordPage.tsx";
 import { HomePage } from "./pages/HomePage.tsx";
+import { ImportPage } from "./pages/ImportPage.tsx";
 import { LoginPage } from "./pages/LoginPage.tsx";
 import { NotFoundPage } from "./pages/NotFoundPage.tsx";
 
@@ -24,6 +25,7 @@ export function App() {
           </Route>
           <Route element={<RequireSession level="account" />}>
             <Route path="/cuenta" element={<AccountPage />} />
+            <Route path="/importar" element={<ImportPage />} />
           </Route>
           <Route element={<RequireSession level="admin" />}>
             <Route path="/administracion/cuentas" element={<AccountsPage />} />

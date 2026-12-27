@@ -31,7 +31,8 @@
     "smoke": "node scripts/smoke.ts",
     "version:set": "node scripts/version.ts set",
     "version:check": "node scripts/version.ts check",
-    "repo:check": "node scripts/repo-check.ts"
+    "repo:check": "node scripts/repo-check.ts",
+    "reference:update": "node scripts/reference/update.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

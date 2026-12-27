@@ -23,7 +23,12 @@ export function Layout() {
   });
   const shown = [
     ...links,
-    ...(account ? [{ to: "/cuenta", label: "Mi cuenta" }] : []),
+    ...(account
+      ? [
+          { to: "/importar", label: "Importar" },
+          { to: "/cuenta", label: "Mi cuenta" },
+        ]
+      : []),
     ...(account?.rol === "administrador"
       ? [{ to: "/administracion/cuentas", label: "Cuentas" }]
       : []),
