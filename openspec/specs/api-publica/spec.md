@@ -7,7 +7,7 @@ Define el contrato común de la API de TolochaTracks para que la web y los futur
 
 ### Requirement: API versionada
 
-La API SHALL publicar todas sus operaciones bajo el prefijo `/api/v1` y SHALL responder en JSON, salvo la página de documentación.
+La API SHALL publicar todas sus operaciones bajo el prefijo `/api/v1` y SHALL responder en JSON, salvo la página de documentación y las descargas de archivos. Los errores de una descarga SHALL usar también el formato común en JSON.
 
 #### Scenario: Operación existente
 
@@ -18,6 +18,11 @@ La API SHALL publicar todas sus operaciones bajo el prefijo `/api/v1` y SHALL re
 
 - **WHEN** un cliente pide una ruta desconocida bajo `/api`
 - **THEN** recibe un 404 en JSON con el código `NOT_FOUND` y no la página web
+
+#### Scenario: Descarga de un archivo
+
+- **WHEN** un cliente descarga una ruta en GPX
+- **THEN** recibe el archivo con su tipo de contenido y, si la ruta no existe, un error en JSON
 
 ### Requirement: Estado del servicio
 

@@ -14,7 +14,7 @@ Seguimiento de lo que queda por hacer y de las decisiones que lo condicionan. Ac
 | 1 | `base-proyecto-y-ci` | Estructura, API y web mínimas, MariaDB, Docker y CI | Archivado el 27/12/2026 |
 | 2 | `cuentas-y-acceso` | Cuentas, sesiones y preferencias | Archivado el 27/12/2026 |
 | 3 | `importacion-y-calculos` | Importar JSON y GPX, y calcular las cifras | Archivado el 27/12/2026 |
-| 4 | `historial-y-detalle` | Consultar y descargar rutas | **En curso** |
+| 4 | `historial-y-detalle` | Consultar y descargar rutas | Archivado el 27/12/2026 |
 | 5 | `edicion-y-papelera` | Editar, etiquetar, borrar y restaurar rutas | Pendiente |
 | 6 | `panel-estadisticas` | Evolución, reparto y récords | Pendiente |
 
@@ -41,9 +41,12 @@ Archivado el 27/12/2026. Las specs vigentes describen lo construido.
 
 ### 4. `historial-y-detalle`
 
-- [ ] Historial en lista y calendario, con filtros y totales.
-- [ ] Detalle con mapa, cifras, gráficas y parciales, como mínimo lo que muestra la app.
-- [ ] Descargar GPX, JSON y el archivo original.
+Archivado el 27/12/2026. Las specs vigentes describen lo construido.
+
+- [x] Historial en lista y calendario mensual, con filtros por actividad y fechas, y totales.
+- [x] Detalle con mapa, cifras, gráficas y parciales, como mínimo lo que muestra la app. Al recorrer una gráfica se señala su punto en el mapa.
+- [x] Descargar GPX, JSON y el archivo original.
+- [x] Límite de 5.000 parciales y de minutos en la distancia por minuto (mejora técnica 7).
 
 ### 5. `edicion-y-papelera`
 
@@ -93,6 +96,7 @@ Proceden de la verificación de `base-proyecto-y-ci`. Ninguna es crítica.
 | 27/12/2026 | Los mensajes de validación son propios y en español; la traducción de Zod queda como respaldo. |
 | 27/12/2026 | Ante una parada, la migración en curso termina y no empieza la siguiente. Una de más de 10 segundos puede quedar cortada, porque Docker fuerza el cierre. |
 | 27/12/2026 | El límite de la importación es de 100 archivos por subida, en lugar de los 50 previstos. Siguen siendo 25 MB por archivo. |
+| 27/12/2026 | Al entrar sin destino se va al historial, no a la portada. |
 | 27/12/2026 | El cambio 4 se divide en dos: `historial-y-detalle`, de consulta, y `edicion-y-papelera`, para editar, etiquetar y borrar. |
 
 ## Fuera de la primera versión
