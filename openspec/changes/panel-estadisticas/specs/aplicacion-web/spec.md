@@ -26,6 +26,11 @@ La web SHALL mostrar en el inicio el panel de estadísticas a quien tenga la ses
 - **WHEN** la API no responde al abrir el inicio
 - **THEN** se ve la presentación con el aviso de servicio no disponible y, al recuperarse y reintentar, el panel si había sesión
 
+#### Scenario: Falla solo la consulta de la sesión
+
+- **WHEN** el servicio responde, pero no la consulta de la sesión
+- **THEN** se ve la presentación con «No se puede comprobar la sesión.» y «Reintentar», que muestra el panel si había sesión
+
 ## MODIFIED Requirements
 
 ### Requirement: Identidad de Tolocha

@@ -1,5 +1,5 @@
 // Los mismos formatos que `formato.dart` de la app.
-const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+export const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 const NONE = "—";
 
 const decimal = (value: number, digits: number) => value.toFixed(digits).replace(".", ",");

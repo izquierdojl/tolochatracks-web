@@ -74,3 +74,20 @@ export function longDate(day: string): string {
   const [year, month, number] = day.split("-").map(Number) as [number, number, number];
   return `${number} de ${MONTH_NAMES[month - 1]} de ${year}`;
 }
+
+export const isYear = (text: string) => /^[1-9]\d{3}$/.test(text);
+
+export function addYears(year: string, count: number): string {
+  const next = String(Number(year) + count);
+  return isYear(next) ? next : year;
+}
+
+/**
+ * El mes que se abre al pasar de la vista anual a la mensual: el que se estaba
+ * viendo si es de ese año; si no, el último con rutas o, si no hay, enero.
+ */
+export function monthToOpen(asked: string | null, year: string, days: readonly string[]): string {
+  if (asked !== null && isMonth(asked) && asked.startsWith(`${year}-`)) return asked;
+  const last = [...days].sort().at(-1);
+  return last ? last.slice(0, 7) : `${year}-01`;
+}

@@ -335,3 +335,79 @@ describe("Privacidad del historial", () => {
     expect((await list({ cursor }, c.cookies.berta)).body.rutas).toEqual([]);
   });
 });
+
+const year = (query?: Record<string, string>, cookie?: string) =>
+  get("/rutas/calendario/anual", query, cookie);
+
+describe("Consulta del calendario anual", () => {
+  it("Año con rutas: el 1 de enero y el 31 de diciembre con sus sumas y los totales", async () => {
+    await importTracks([
+      // Las 00:30 del 1 de enero y las 23:30 del 31 de diciembre en Madrid.
+      track(at("2025-12-31T23:30:00Z")),
+      track(at("2026-12-31T22:30:00Z"), "hiking"),
+      track(at("2025-12-31T22:30:00Z")),
+      track(at("2026-12-31T23:30:00Z")),
+    ]);
+    const distances = (await c.routes()).map((r) => r.distancia);
+
+    const res = await year({ anio: "2026" });
+
+    expect(res.status).toBe(200);
+    expect(res.body.anio).toBe("2026");
+    expect(res.body.dias).toEqual([
+      { fecha: "2026-01-01", rutas: 1, actividades: ["correr"], distanciaMetros: distances[0] },
+      {
+        fecha: "2026-12-31",
+        rutas: 1,
+        actividades: ["senderismo"],
+        distanciaMetros: distances[1],
+      },
+    ]);
+    expect(res.body.totales).toMatchObject({ rutas: 2, tiempoActivoSegundos: 120 });
+  });
+
+  it("Año sin indicar: el de la ruta más reciente del filtro o el actual", async () => {
+    // El reloj de la aplicación está el 1 de mayo de 2026.
+    expect((await year()).body).toEqual({ anio: "2026", dias: [], totales: EMPTY });
+    await importTracks([
+      track(at("2023-12-31T23:30:00Z"), "hiking"),
+      track(at("2025-09-10T08:00:00Z")),
+    ]);
+
+    expect((await year()).body.anio).toBe("2025");
+    // En Madrid ya es 2024.
+    expect((await year({ actividad: "senderismo" })).body.anio).toBe("2024");
+    expect((await year({ actividad: "bicicleta" })).body.anio).toBe("2026");
+  });
+
+  it.each(["26", "0999", "20260", "dos mil", ""])(
+    "Año no válido: «%s» responde 400",
+    async (anio) => {
+      const res = await year({ anio });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe("VALIDATION_ERROR");
+      expect(res.body.error.details[0].field).toBe("anio");
+    },
+  );
+
+  it("Calendario anual de otra cuenta: solo los propios y sin la papelera", async () => {
+    await importTracks([track(at("2026-03-01T10:00:00Z"))]);
+    await importTracks(
+      [track(at("2026-04-01T10:00:00Z")), track(at("2026-04-02T10:00:00Z"))],
+      c.cookies.admin,
+    );
+    const [, , trashed] = await c.routes();
+    await c.t.db
+      .updateTable("rutas")
+      .set({ eliminada_en: c.t.now() })
+      .where("id", "=", trashed!.id)
+      .execute();
+
+    const res = await year({ anio: "2026" }, c.cookies.admin);
+
+    expect(res.body.dias.map((d: { fecha: string }) => d.fecha)).toEqual(["2026-04-01"]);
+    expect(res.body.totales.rutas).toBe(1);
+    expect((await year({ anio: "2026" }, "")).status).toBe(401);
+  });
+});

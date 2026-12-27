@@ -2,10 +2,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ACTIVITIES, ACTIVITY_LABELS, usesPace } from "../../src/tracks/activities.ts";
 import {
   addMonths,
+  addYears,
   isDate,
   longDate,
   monthGrid,
   monthName,
+  monthToOpen,
   thisMonth,
   thisYear,
 } from "../../src/tracks/dates.ts";
@@ -156,5 +158,23 @@ describe("Preferencias del navegador", () => {
 
     expect(() => saveMapProvider("topo")).not.toThrow();
     expect(readMapProvider()).toBe("osm");
+  });
+});
+
+describe("Calendario anual en la página", () => {
+  it("«Mes» abre el mes que se estaba viendo si es de ese año", () => {
+    expect(monthToOpen("2026-03", "2026", ["2026-05-02"])).toBe("2026-03");
+  });
+
+  it("si no, el último mes con rutas o, sin ellas, enero", () => {
+    expect(monthToOpen("2025-03", "2026", ["2026-09-01", "2026-05-02"])).toBe("2026-09");
+    expect(monthToOpen(null, "2026", ["2026-05-02"])).toBe("2026-05");
+    expect(monthToOpen("ayer", "2026", [])).toBe("2026-01");
+  });
+
+  it("los años no salen de los de cuatro cifras", () => {
+    expect(addYears("2026", -1)).toBe("2025");
+    expect(addYears("1000", -1)).toBe("1000");
+    expect(addYears("9999", 1)).toBe("9999");
   });
 });

@@ -105,7 +105,7 @@ El reparto por días de `calendar()` se extrae para usarlo con el intervalo del 
 
 En la web, la dirección es `/rutas?vista=anual&anio=2026`:
 
-- La pestaña «Calendario» queda activa en ambas vistas y, dentro, los enlaces «Mes» y «Año» cambian entre ellas.
+- La pestaña «Calendario» queda activa en ambas vistas y, desde el año, no sale de él; dentro, los enlaces «Mes» y «Año» cambian entre ellas.
 - De mes a año se pasa el año que se estaba viendo. De año a mes con el enlace «Mes», se abre el `mes` de la dirección si es de ese año; si no, el último mes con rutas o, si no hay, enero.
 - Pulsar un mes añade una entrada al historial del navegador, para que «atrás» vuelva al año. Las flechas la sustituyen, como en el mes.
 - Las fechas de la lista se conservan sin aplicarse, como en la vista mensual.
@@ -121,7 +121,7 @@ En la web, la dirección es `/rutas?vista=anual&anio=2026`:
 | Iniciada | El panel, con `React.lazy` |
 | Iniciada con cambio pendiente | Redirección a `/cambiar-clave` |
 | Sin iniciar | La presentación |
-| No se puede comprobar | La presentación, sin datos de nadie; `ServiceNotice` ya explica el fallo |
+| No se puede comprobar | La presentación, sin datos de nadie. Si el servicio está caído lo explica `ServiceNotice`; si solo falla la sesión, un aviso con «Reintentar» |
 
 En el último caso, cuando `useHealth()` vuelve a responder bien, `HomePage` repite la consulta de la sesión: «Reintentar» por sí solo no lo haría.
 
@@ -137,7 +137,7 @@ En el último caso, cuando `useHealth()` vuelve a responder bien, `HomePage` rep
 - Las etiquetas pasan por `knownTags`: hasta saber cuáles existen no se pide nada, como en el historial.
 - Los cambios sustituyen la entrada del historial del navegador, como en el historial de rutas.
 - El título usa «21–27 dic 2026», «28 dic 2026 – 3 ene 2027», «Diciembre de 2026» y «2026», y se anuncia al cambiar.
-- Se conservan los datos anteriores hasta que llegan los nuevos.
+- Se conservan los datos anteriores hasta que llegan los nuevos, atenuados y con `aria-busy`.
 - Las claves de las dos consultas se añaden a `useRefresh`, para que editar, borrar o restaurar una ruta actualice el panel. La del calendario anual empieza por `calendar`, que ya está incluida.
 
 `Choice` gana la posibilidad de desactivar una opción y asociarla a un texto, para la media.

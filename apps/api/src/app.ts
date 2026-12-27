@@ -12,6 +12,7 @@ import { docsAssets, docsRoutes } from "./routes/docs.ts";
 import { downloadRoutes } from "./routes/downloads.ts";
 import { healthRoute } from "./routes/health.ts";
 import { importRoutes } from "./routes/imports.ts";
+import { overviewRoutes } from "./routes/overview.ts";
 import { sessionRoutes } from "./routes/session.ts";
 import { tagRoutesDefinitions } from "./routes/tags.ts";
 import { trackRoutes } from "./routes/tracks.ts";
@@ -55,6 +56,7 @@ export function createApp(options: AppOptions): Express {
     ...accountsRoutes({ db, now }),
     ...importRoutes({ db, now }),
     ...trackRoutes({ db, now }),
+    ...overviewRoutes({ db, now }),
     ...downloadRoutes({ db }),
     ...tagRoutesDefinitions({ db }),
     ...trashRoutes({ db, now }),

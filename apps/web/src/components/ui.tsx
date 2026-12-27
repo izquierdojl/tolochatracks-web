@@ -3,6 +3,9 @@ import { type ComponentProps, type ReactNode, useId } from "react";
 const button = "cursor-pointer rounded-lg px-4 py-2 aria-disabled:cursor-wait";
 export const primaryButton = `${button} bg-brand font-semibold text-on-brand disabled:cursor-not-allowed disabled:opacity-50`;
 export const secondaryButton = `${button} border border-line-strong`;
+/** Cada opción de una navegación entre vistas. */
+export const viewTab =
+  "rounded-md px-3 py-1.5 aria-[current=page]:bg-brand aria-[current=page]:font-semibold aria-[current=page]:text-on-brand";
 export const control =
   "w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-foreground aria-invalid:border-2 aria-invalid:border-brand";
 

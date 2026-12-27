@@ -6,7 +6,7 @@ import type { Database } from "../db/database.ts";
 import { withoutData } from "../db/without-data.ts";
 import { MAX_ROUTE_TAGS } from "../tags/names.ts";
 import { routeTags } from "../tags/tags.ts";
-import { calendar } from "../tracks/calendar.ts";
+import { calendar, yearCalendar } from "../tracks/calendar.ts";
 import { dayRange } from "../tracks/dates.ts";
 import { editRoute } from "../tracks/edit.ts";
 import { decodeCursor, listRoutes } from "../tracks/list.ts";
@@ -14,7 +14,16 @@ import { MAX_PATH_POINTS } from "../tracks/path.ts";
 import { MAX_SEARCH_LENGTH } from "../tracks/search.ts";
 import { routePath, routeStatistics } from "../tracks/statistics.ts";
 import type { RouteDefinition } from "./define.ts";
-import { cursor, routeName, routeNotes, routeParams, tagName, tagView, textId } from "./fields.ts";
+import {
+  activity,
+  cursor,
+  routeName,
+  routeNotes,
+  routeParams,
+  tagFilter,
+  tagName,
+  tagView,
+} from "./fields.ts";
 
 const DEFAULT_STEP = { distancia: 1000, tiempo: 300 };
 const STEPS = { distancia: DISTANCE_STEPS, tiempo: TIME_STEPS };
@@ -34,8 +43,6 @@ const statisticsQuery = z
     });
   });
 
-const activity = z.enum(ACTIVITIES).optional();
-
 /** Los años que admite la base de datos. */
 const year = (text: string) => Number(text.slice(0, 4)) >= 1000;
 const day = z.iso.date({ abort: true }).refine(year, "El año no es válido");
@@ -48,19 +55,13 @@ const search = z
   )
   .optional();
 
-/** `etiqueta`, una o repetida. */
-const tags = z
-  .union([textId, z.array(textId).max(MAX_ROUTE_TAGS)])
-  .transform((value) => [value].flat())
-  .optional();
-
 const listQuery = z
   .object({
     actividad: activity,
     desde: day.optional(),
     hasta: day.optional(),
     texto: search,
-    etiqueta: tags,
+    etiqueta: tagFilter,
     cursor,
   })
   .superRefine(({ desde, hasta }, context) => {
@@ -83,7 +84,18 @@ const calendarQuery = z.object({
     .optional(),
   actividad: activity,
   texto: search,
-  etiqueta: tags,
+  etiqueta: tagFilter,
+});
+
+const yearCalendarQuery = z.object({
+  anio: z
+    .string()
+    .regex(/^\d{4}$/, { error: "Debe ser un año de cuatro cifras", abort: true })
+    .refine(year, "El año no es válido")
+    .optional(),
+  actividad: activity,
+  texto: search,
+  etiqueta: tagFilter,
 });
 
 const editBody = z
@@ -136,16 +148,24 @@ const listResponse = z.object({
   totales: totalsSchema,
 });
 
+const calendarDays = z.array(
+  z.object({
+    fecha: z.iso.date(),
+    rutas: z.number().int(),
+    actividades: z.array(z.enum(ACTIVITIES)),
+    distanciaMetros: z.number(),
+  }),
+);
+
 const calendarResponse = z.object({
   mes: z.string(),
-  dias: z.array(
-    z.object({
-      fecha: z.iso.date(),
-      rutas: z.number().int(),
-      actividades: z.array(z.enum(ACTIVITIES)),
-      distanciaMetros: z.number(),
-    }),
-  ),
+  dias: calendarDays,
+  totales: totalsSchema,
+});
+
+const yearCalendarResponse = z.object({
+  anio: z.string(),
+  dias: calendarDays,
   totales: totalsSchema,
 });
 
@@ -321,6 +341,23 @@ export function trackRoutes({ db, now }: { db: Database; now: () => Date }): Rou
         const filter = { activity: actividad, text: texto, tags: etiqueta };
         const request = { month: mes, ...filter, timeZone, now: now() };
         res.json(await calendar(db, id, request));
+      },
+    },
+    {
+      method: "get",
+      path: "/rutas/calendario/anual",
+      summary: "Días de un año con rutas propias",
+      access: "account",
+      query: yearCalendarQuery,
+      responses: {
+        200: { description: "Días en la zona horaria de la cuenta", schema: yearCalendarResponse },
+      },
+      handler: async ({ query, identity }, _req, res) => {
+        const { anio, actividad, texto, etiqueta } = query as z.infer<typeof yearCalendarQuery>;
+        const { id, timeZone } = identity.account;
+        const filter = { activity: actividad, text: texto, tags: etiqueta };
+        const request = { year: anio, ...filter, timeZone, now: now() };
+        res.json(await yearCalendar(db, id, request));
       },
     },
     {

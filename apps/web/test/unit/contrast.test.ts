@@ -61,3 +61,14 @@ describe("Accesibilidad básica", () => {
     },
   );
 });
+
+describe("Panel accesible", () => {
+  // La barra del reparto se dibuja sobre su carril.
+  it.each(["light", "dark"] as const)(
+    "Contraste: la barra del reparto del tema %s se distingue de su carril",
+    (theme) => {
+      const colors = variables(theme);
+      expect(contrast(colors.get("route")!, colors.get("line")!)).toBeGreaterThanOrEqual(3);
+    },
+  );
+});

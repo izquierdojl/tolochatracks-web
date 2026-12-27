@@ -8,7 +8,15 @@ import { SelectionBar } from "../components/tracks/SelectionBar.tsx";
 import { TagFilter } from "../components/tracks/TagFilter.tsx";
 import { TotalsSummary } from "../components/tracks/TotalsSummary.tsx";
 import { TrashNotice } from "../components/tracks/TrashNotice.tsx";
-import { Field, LoadError, Loading, primaryButton, secondaryButton } from "../components/ui.tsx";
+import { YearView } from "../components/tracks/YearView.tsx";
+import {
+  Field,
+  LoadError,
+  Loading,
+  primaryButton,
+  secondaryButton,
+  viewTab,
+} from "../components/ui.tsx";
 import { ACTIVITIES, ACTIVITY_LABELS } from "../tracks/activities.ts";
 import { isDate, thisMonth, thisYear } from "../tracks/dates.ts";
 import {
@@ -260,9 +268,6 @@ function ListView({
   );
 }
 
-const tab =
-  "rounded-md px-3 py-1.5 aria-[current=page]:bg-brand aria-[current=page]:font-semibold aria-[current=page]:text-on-brand";
-
 function History({ timeZone }: { timeZone: string }) {
   const [params, setParams] = useSearchParams();
   const location = useLocation();
@@ -279,7 +284,8 @@ function History({ timeZone }: { timeZone: string }) {
 
   const asked = readFilters(params);
   const filters = tags.data ? knownTags(asked, tags.data) : asked;
-  const calendar = params.get("vista") === "calendario";
+  const yearly = params.get("vista") === "anual";
+  const calendar = yearly || params.get("vista") === "calendario";
   const change: Change = (changes) => setParams(withParams(params, changes), { replace: true });
   const view = (name: string | undefined) => `?${withParams(params, { vista: name })}`;
   // Hasta saber qué etiquetas existen no se sabe qué filtrar.
@@ -298,10 +304,19 @@ function History({ timeZone }: { timeZone: string }) {
           </Link>
         </nav>
         <nav aria-label="Vista" className="flex rounded-lg border border-line-strong p-0.5">
-          <Link to={view(undefined)} className={tab} aria-current={calendar ? undefined : "page"}>
+          <Link
+            to={view(undefined)}
+            className={viewTab}
+            aria-current={calendar ? undefined : "page"}
+          >
             Lista
           </Link>
-          <Link to={view("calendario")} className={tab} aria-current={calendar ? "page" : undefined}>
+          {/* Desde el año se queda en el año: al mes se pasa con el enlace «Mes». */}
+          <Link
+            to={view(yearly ? "anual" : "calendario")}
+            className={viewTab}
+            aria-current={calendar ? "page" : undefined}
+          >
             Calendario
           </Link>
         </nav>
@@ -316,6 +331,8 @@ function History({ timeZone }: { timeZone: string }) {
       />
       {waiting ? (
         <Loading />
+      ) : yearly ? (
+        <YearView filters={commonFilters(filters)} />
       ) : calendar ? (
         <CalendarView filters={commonFilters(filters)} timeZone={timeZone} />
       ) : (

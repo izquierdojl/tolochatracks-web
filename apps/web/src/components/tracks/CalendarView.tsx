@@ -6,6 +6,7 @@ import { withParams } from "../../tracks/filters.ts";
 import { formatDistanceShort, formatKilometers } from "../../tracks/format.ts";
 import { type CalendarDay, useCalendar, useRouteList } from "../../tracks/queries.ts";
 import { LoadError, Loading, secondaryButton } from "../ui.tsx";
+import { CalendarTabs } from "./CalendarTabs.tsx";
 import { RouteList } from "./RouteList.tsx";
 import { TotalsSummary } from "./TotalsSummary.tsx";
 
@@ -103,6 +104,11 @@ export function CalendarView({
 
   return (
     <>
+      <CalendarTabs
+        current="mes"
+        month={{ vista: "calendario" }}
+        year={{ vista: "anual", anio: current?.slice(0, 4), dia: undefined }}
+      />
       <div className="mt-4 flex items-center justify-between gap-2">
         <button type="button" className={secondaryButton} onClick={() => move(-1)}>
           <ChevronLeft aria-hidden="true" className="size-5" />

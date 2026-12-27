@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { jsonFile, line } from "../../apps/api/test/fixtures/tracks.ts";
 import { expect, test } from "./fixtures.ts";
+import { review, tabOnto } from "./organizar.ts";
 import {
   at,
   hasHorizontalScroll,
@@ -369,5 +370,111 @@ test.describe("Acceso al historial y al detalle", () => {
       await expect(page).toHaveURL(/\/rutas\/\d+$/);
       await expect(page.getByRole("heading", { level: 1, name: "Correr" })).toBeVisible();
     }
+  });
+});
+
+test.describe("Calendario anual en la página", () => {
+  const YEAR = /\/api\/v1\/rutas\/calendario\/anual/;
+  const link = (page: Page, name: string) =>
+    page.getByRole("navigation", { name: "Calendario" }).getByRole("link", { name });
+  const months = (page: Page) => page.getByRole("button", { name: /^\p{L}+ de \d{4}: /u });
+  const monthButton = (page: Page, name: string) =>
+    page.getByRole("button", { name: new RegExp(`^${name}:`) });
+  const year = (page: Page, name: string) => page.getByRole("heading", { level: 2, name });
+
+  test("Ver el año: doce meses con los días marcados y los totales", async ({ page, baseURL }) => {
+    await open(page, baseURL!, two(), "/rutas?vista=calendario");
+    await expect(month(page, "Mayo de 2026")).toBeVisible();
+
+    await link(page, "Año").click();
+
+    await expect(year(page, "2026")).toBeVisible();
+    await expect(months(page)).toHaveCount(12);
+    await expect(totals(page, "Totales del año")).toContainText("Rutas2");
+    await expect(monthButton(page, "Mayo de 2026").locator("[data-marked]")).toHaveText("2");
+    await expect(monthButton(page, "Abril de 2026").locator("[data-marked]")).toHaveText("20");
+    await expect(page.locator("[data-marked]")).toHaveCount(2);
+    await expect(page.getByRole("link", { name: "Calendario" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await link(page, "Mes").click();
+    await expect(month(page, "Mayo de 2026")).toBeVisible();
+  });
+
+  test("Abrir un mes: con los mismos filtros, y al volver el mismo año", async ({
+    page,
+    baseURL,
+  }) => {
+    await open(page, baseURL!, two(), "/rutas?vista=anual&anio=2026&actividad=senderismo");
+    await expect(totals(page, "Totales del año")).toContainText("Rutas1");
+
+    await monthButton(page, "Abril de 2026").click();
+
+    await expect(month(page, "Abril de 2026")).toBeVisible();
+    await expect(activity(page)).toHaveValue("senderismo");
+    await page.goBack();
+    await expect(year(page, "2026")).toBeVisible();
+    await expect(months(page)).toHaveCount(12);
+  });
+
+  test("Cambiar de año: cambian meses y totales, y se conserva al recargar", async ({
+    page,
+    baseURL,
+  }) => {
+    await open(page, baseURL!, two(), "/rutas?vista=anual");
+    await expect(totals(page, "Totales del año")).toContainText("Rutas2");
+
+    await page.getByRole("button", { name: "Año anterior" }).click();
+
+    await expect(totals(page, "Totales del año")).toContainText("Rutas0");
+    await page.reload();
+    await expect(year(page, "2025")).toBeVisible();
+    await expect(monthButton(page, "Mayo de 2025")).toBeVisible();
+
+    // La pestaña de la vista en la que ya se está no pierde el año.
+    await page.getByRole("link", { name: "Calendario" }).click();
+    await expect(page).toHaveURL(/vista=anual&anio=2025$/);
+    await expect(months(page)).toHaveCount(12);
+  });
+
+  test("Año vacío: doce meses sin marcas y el aviso", async ({ page, baseURL }) => {
+    await open(page, baseURL!, two(), "/rutas?vista=anual&anio=2020");
+
+    await expect(months(page)).toHaveCount(12);
+    await expect(page.locator("[data-marked]")).toHaveCount(0);
+    await expect(page.getByRole("main")).toContainText("No hay rutas en este año.");
+  });
+
+  test("Fallo al cargar el año: error con «Reintentar»", async ({ page, baseURL }) => {
+    await newPerson(page, baseURL!);
+    await uploadTracks(page, two());
+    await page.route(YEAR, (route) => route.abort(), { times: 1 });
+
+    await page.goto("/rutas?vista=anual");
+
+    await expect(page.getByRole("alert")).toContainText("No se puede conectar con el servicio");
+    await page.getByRole("button", { name: "Reintentar" }).click();
+    await expect(months(page)).toHaveCount(12);
+  });
+
+  test("Año accesible: cada mes se anuncia, se abre con teclado y cabe a 360", async ({
+    page,
+    baseURL,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await open(page, baseURL!, two(), "/rutas?vista=anual");
+
+    await expect(monthButton(page, "Mayo de 2026")).toHaveAccessibleName(
+      "Mayo de 2026: 1 ruta, 118 m",
+    );
+    await expect(monthButton(page, "Junio de 2026")).toHaveAccessibleName(
+      "Junio de 2026: 0 rutas, 0 m",
+    );
+    expect(await hasHorizontalScroll(page)).toBe(false);
+    await review(page, testInfo, "anual");
+    await tabOnto(page, monthButton(page, "Abril de 2026"));
+    await page.keyboard.press("Enter");
+    await expect(month(page, "Abril de 2026")).toBeVisible();
   });
 });

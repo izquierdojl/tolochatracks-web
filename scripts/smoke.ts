@@ -258,6 +258,19 @@ async function main() {
   assert.match(download.headers.get("Content-Disposition") ?? "", /^attachment; filename="[^"]+_original\.gpx"/);
   assert.ok(Buffer.from(await download.arrayBuffer()).equals(original), "El original descargado no es el subido");
 
+  step("Estadísticas y récords");
+  // La ruta ficticia del archivo es del 1 de mayo de 2026.
+  const overview = await send(first.url, passwords.chosen, "/estadisticas?periodo=anual&fecha=2026-05-01");
+  assert.equal(overview.status, 200);
+  const year = (await overview.json()) as { totales: { rutas: number; distanciaMetros: number }; tramos: unknown[] };
+  assert.equal(year.totales.rutas, 1);
+  assert.ok(year.totales.distanciaMetros > 0);
+  assert.equal(year.tramos.length, 12);
+  const best = await send(first.url, passwords.chosen, "/estadisticas/records");
+  assert.equal(best.status, 200);
+  const records = (await best.json()) as { distancia: { ruta: { id: number } } | null };
+  assert.equal(records.distancia?.ruta.id, result.ruta.id);
+
   step("Editar la ruta, enviarla a la papelera y restaurarla");
   const write = async (method: string, path: string, body: object) =>
     send(first.url, passwords.chosen, path, {

@@ -128,6 +128,10 @@ Las rutas importadas antes no tienen miniatura y muestran el icono de su activid
 
 La versión que añade la edición de rutas suma tres columnas a la tabla `rutas` y crea las tablas `etiquetas` y `rutas_etiquetas`, y no tiene variables nuevas. Haz antes una copia de seguridad.
 
+### Panel de estadísticas
+
+La versión que añade el panel de estadísticas no tiene migraciones ni variables nuevas: basta con actualizar la imagen. Las cifras salen de lo que ya estaba guardado de cada ruta. Para volver a la versión anterior no hay que revertir nada en la base de datos.
+
 ## Papelera
 
 Una ruta borrada pasa a la papelera de su cuenta: deja de verse en el historial, el calendario, el detalle y las descargas, y se puede restaurar durante 30 días. Pasado ese plazo se elimina definitivamente, con sus puntos; la aplicación lo comprueba al arrancar y cada hora. También se puede eliminar antes desde la papelera. El administrador no ve las papeleras ajenas.
@@ -194,6 +198,8 @@ docker compose up -d --wait
    ```
 
 4. Levanta los servicios con `docker compose up -d --wait`.
+
+**Para volver a la versión anterior al panel de estadísticas** no hay que revertir nada: salta el paso 2 y arranca la imagen anterior.
 
 **Para volver a la versión anterior a la edición y la papelera** hay que ejecutar el comando de reversión cinco veces. **Se pierden las etiquetas, las notas y la marca de actividad corregida**, y **las rutas que estén en la papelera vuelven al historial**: si no las quieres recuperar, vacía antes la papelera de cada cuenta. Los nombres y las actividades que se hayan cambiado se conservan.
 
