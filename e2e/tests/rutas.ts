@@ -51,6 +51,8 @@ export const hasHorizontalScroll = (page: Page) =>
 
 /** Tabula hasta el elemento pedido y comprueba que se ve su contorno. */
 export async function tabTo(page: Page, selector: string, limit = 60) {
+  // Sin el destino en la página, las pulsaciones se gastarían antes de que se pinte.
+  await expect(page.locator(selector).first()).toBeAttached();
   for (let i = 0; i < limit; i++) {
     await page.keyboard.press("Tab");
     const state = await page.evaluate((wanted) => {
