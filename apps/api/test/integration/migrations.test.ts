@@ -1,0 +1,173 @@
+import { sql } from "kysely";
+import request from "supertest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createDatabase, type Database } from "../../src/db/database.ts";
+import { migrateToLatest, type Migrations, revertLast } from "../../src/db/migrator.ts";
+import { revertCommand } from "../../src/revert-command.ts";
+import { type Running, start } from "../../src/start.ts";
+import { memoryLogger } from "../helpers.ts";
+import { server, type TemporaryDatabase, temporaryDatabase } from "./helpers.ts";
+import { testMigrations } from "./migrations.fixtures.ts";
+
+let temp: TemporaryDatabase;
+let db: Database;
+let running: Running[] = [];
+
+beforeEach(async () => {
+  temp = await temporaryDatabase();
+  db = createDatabase(temp.config.db);
+});
+
+afterEach(async () => {
+  await Promise.all(running.map((r) => r.stop()));
+  running = [];
+  await db.destroy();
+  await temp.drop();
+});
+
+async function boot(migrations: Migrations, logger = memoryLogger().logger) {
+  const instance = await start(temp.config, migrations, logger);
+  running.push(instance);
+  return instance;
+}
+
+/** Descripción comparable del esquema, sin las tablas internas de Kysely. */
+async function schema() {
+  const { rows: columns } = await sql`
+    SELECT table_name, column_name, column_type, is_nullable, column_default, extra
+    FROM information_schema.columns
+    WHERE table_schema = ${temp.name} AND table_name NOT LIKE 'kysely%'
+    ORDER BY table_name, ordinal_position`.execute(db);
+  const { rows: indexes } = await sql`
+    SELECT table_name, index_name, column_name, non_unique
+    FROM information_schema.statistics
+    WHERE table_schema = ${temp.name} AND table_name NOT LIKE 'kysely%'
+    ORDER BY table_name, index_name, seq_in_index`.execute(db);
+  return { columns, indexes };
+}
+
+const applied = async () =>
+  (await sql<{ name: string }>`SELECT name FROM kysely_migration ORDER BY name`.execute(db)).rows
+    .map((row) => row.name);
+
+/** Cuenta cuántas veces se ejecuta cada `up`. */
+function counting(migrations: Migrations) {
+  const runs: string[] = [];
+  const wrapped: Migrations = Object.fromEntries(
+    Object.entries(migrations).map(([name, migration]) => [
+      name,
+      {
+        ...migration,
+        up: async (database) => {
+          runs.push(name);
+          await migration.up(database);
+        },
+      },
+    ]),
+  );
+  return { wrapped, runs };
+}
+
+describe("Migraciones al arrancar", () => {
+  it("Base de datos nueva: aplica todas en orden y después atiende peticiones", async () => {
+    const { wrapped, runs } = counting(testMigrations);
+    const { logger, lines } = memoryLogger();
+
+    const { server: http } = await boot(wrapped, logger);
+
+    expect(runs).toEqual(["0001_crear_notas", "0002_indice_instante"]);
+    const listening = lines.findIndex((line) => line.includes("escuchando"));
+    expect(lines.findIndex((line) => line.includes("0002_indice_instante"))).toBeLessThan(listening);
+    expect((await request(http).get("/api/v1/health")).status).toBe(200);
+  });
+
+  it("Esquema al día: no modifica el esquema y atiende peticiones", async () => {
+    await migrateToLatest(db, testMigrations, memoryLogger().logger);
+    const before = await schema();
+    const { wrapped, runs } = counting(testMigrations);
+
+    const { server: http } = await boot(wrapped);
+
+    expect(runs).toEqual([]);
+    expect(await schema()).toEqual(before);
+    expect((await request(http).get("/api/v1/health")).status).toBe(200);
+  });
+
+  it("Arranques simultáneos: cada migración se aplica una sola vez", async () => {
+    const { wrapped, runs } = counting(testMigrations);
+
+    await Promise.all([boot(wrapped), boot(wrapped)]);
+
+    expect(runs.sort()).toEqual(Object.keys(testMigrations));
+    expect(await applied()).toEqual(Object.keys(testMigrations));
+  });
+
+  it("Migración fallida: termina con error, la nombra y no atiende peticiones", async () => {
+    const broken: Migrations = {
+      ...testMigrations,
+      "0003_rota": {
+        up: async (database) => {
+          await sql`ALTER TABLE no_existe ADD COLUMN x int`.execute(database);
+        },
+        down: async () => {},
+      },
+    };
+    const { logger, lines } = memoryLogger();
+
+    await expect(start(temp.config, broken, logger)).rejects.toThrow("«0003_rota»");
+    expect(lines.join("\n")).not.toContain("escuchando");
+  });
+});
+
+describe("Migraciones reversibles", () => {
+  const env = () => ({
+    DB_HOST: server.host,
+    DB_PORT: String(server.port),
+    DB_NAME: temp.name,
+    DB_USER: server.user,
+    DB_PASSWORD: server.password,
+  });
+
+  it("Ida y vuelta: el esquema final es igual al de la primera vez", async () => {
+    const { logger } = memoryLogger();
+    await migrateToLatest(db, testMigrations, logger);
+    const first = await schema();
+
+    while (await revertLast(db, testMigrations));
+    expect((await schema()).columns).toEqual([]);
+    await migrateToLatest(db, testMigrations, logger);
+
+    expect(await schema()).toEqual(first);
+  });
+
+  it("Reversión confirmada: revierte solo la última e informa de su nombre", async () => {
+    await migrateToLatest(db, testMigrations, memoryLogger().logger);
+    const { logger, lines } = memoryLogger();
+
+    expect(await revertCommand(["--confirmar"], env(), testMigrations, logger)).toBe(0);
+
+    expect(lines).toContain("Migración revertida: 0002_indice_instante");
+    expect(await applied()).toEqual(["0001_crear_notas"]);
+  });
+
+  it("Reversión sin confirmar: no modifica nada y explica cómo confirmarlo", async () => {
+    await migrateToLatest(db, testMigrations, memoryLogger().logger);
+    const before = await schema();
+    const { logger, lines } = memoryLogger();
+
+    expect(await revertCommand([], env(), testMigrations, logger)).toBe(1);
+
+    expect(lines.join()).toContain("--confirmar");
+    expect(await schema()).toEqual(before);
+    expect(await applied()).toEqual(Object.keys(testMigrations));
+  });
+
+  it("Nada que revertir: no modifica nada e informa de ello", async () => {
+    const { logger, lines } = memoryLogger();
+
+    expect(await revertCommand(["--confirmar"], env(), testMigrations, logger)).toBe(0);
+
+    expect(lines).toContain("No hay migraciones que revertir.");
+    expect((await schema()).columns).toEqual([]);
+  });
+});

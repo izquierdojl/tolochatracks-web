@@ -1,0 +1,54 @@
+{
+  "name": "tolochatracks-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Archivo y análisis autoalojado de rutas GPS",
+  "workspaces": [
+    "apps/*",
+    "e2e"
+  ],
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "dev": "concurrently -n api,web -c green,cyan \"npm:dev:api\" \"npm:dev:web\"",
+    "dev:api": "npm run dev --workspace @tolochatracks/api",
+    "dev:web": "npm run dev --workspace @tolochatracks/web",
+    "build": "npm run build --workspace @tolochatracks/api && npm run build --workspace @tolochatracks/web",
+    "start": "npm run start --workspace @tolochatracks/api",
+    "typecheck": "npm run typecheck --workspaces && tsc -p scripts/tsconfig.json",
+    "lint": "eslint .",
+    "test": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "test:e2e": "npm run build && npm run test --workspace @tolochatracks/e2e",
+    "test:db:up": "docker compose -f docker-compose.test.yml up -d --wait",
+    "test:db:down": "docker compose -f docker-compose.test.yml down -v",
+    "verify": "npm run typecheck && npm run lint && npm test",
+    "migrate:revert": "node apps/api/src/revert.ts",
+    "smoke": "node scripts/smoke.ts",
+    "version:set": "node scripts/version.ts set",
+    "version:check": "node scripts/version.ts check",
+    "repo:check": "node scripts/repo-check.ts"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.12",
+    "concurrently": "^10.1.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.8",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^5.1.2",
+    "yaml": "^2.9.1"
+  },
+  "scarfSettings": {
+    "enabled": false
+  },
+  "allowScripts": {
+    "@scarf/scarf": false,
+    "esbuild": true
+  }
+}

@@ -1,0 +1,86 @@
+import { z } from "zod";
+import { errorSchema } from "./errors.ts";
+import type { RouteDefinition } from "./routes/define.ts";
+
+type JsonObject = Record<string, unknown>;
+
+function jsonSchema(schema: z.ZodType, io: "input" | "output"): JsonObject {
+  const out: JsonObject = z.toJSONSchema(schema, { target: "draft-2020-12", io });
+  delete out.$schema;
+  return out;
+}
+
+/** `/rutas/:id` en Express es `/rutas/{id}` en OpenAPI. */
+export function openApiPath(path: string): string {
+  return `/api/v1${path}`.replace(/:([A-Za-z0-9_]+)/g, "{$1}");
+}
+
+function parameters(route: RouteDefinition): JsonObject[] {
+  const inPath = [...route.path.matchAll(/:([A-Za-z0-9_]+)/g)].map((match) => ({
+    name: match[1],
+    in: "path",
+    required: true,
+    schema: { type: "string" },
+  }));
+  if (!route.query) return inPath;
+
+  const query = jsonSchema(route.query, "input") as {
+    properties?: Record<string, JsonObject>;
+    required?: string[];
+  };
+  return [
+    ...inPath,
+    ...Object.entries(query.properties ?? {}).map(([name, schema]) => ({
+      name,
+      in: "query",
+      required: query.required?.includes(name) ?? false,
+      schema,
+    })),
+  ];
+}
+
+function operation(route: RouteDefinition): JsonObject {
+  const responses: JsonObject = {};
+  for (const [status, spec] of Object.entries(route.responses)) {
+    const contentType = spec.contentType ?? "application/json";
+    responses[status] = {
+      description: spec.description,
+      content: {
+        [contentType]: { schema: spec.schema ? jsonSchema(spec.schema, "output") : {} },
+      },
+    };
+  }
+  responses.default = {
+    description: "Error",
+    content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } },
+  };
+
+  const params = parameters(route);
+  return {
+    summary: route.summary,
+    ...(params.length ? { parameters: params } : {}),
+    ...(route.body
+      ? {
+          requestBody: {
+            required: true,
+            content: { "application/json": { schema: jsonSchema(route.body, "input") } },
+          },
+        }
+      : {}),
+    responses,
+  };
+}
+
+export function buildOpenApi(version: string, routes: RouteDefinition[]): JsonObject {
+  const paths: Record<string, JsonObject> = {};
+  for (const route of routes) {
+    const path = openApiPath(route.path);
+    paths[path] = { ...paths[path], [route.method]: operation(route) };
+  }
+  return {
+    openapi: "3.1.0",
+    info: { title: "API de TolochaTracks", version },
+    paths,
+    components: { schemas: { Error: jsonSchema(errorSchema, "output") } },
+  };
+}
