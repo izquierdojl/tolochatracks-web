@@ -6,8 +6,8 @@ Cada test lleva en su nombre el del escenario que cubre.
 
 - [x] 1.1 Revisar los archivos existentes en busca de secretos, correos y rutas personales, y ampliar `.gitignore` con los artefactos de Playwright; comprobar con `git status` y una búsqueda sin resultados.
 - [x] 1.2 Hacer el primer commit en `main` con los archivos SDD y crear `dev` a partir de él; comprobar con `git branch` que ambas apuntan al mismo commit.
-- [ ] 1.3 Pedir confirmación a la persona responsable y crear el repositorio público `izquierdojl/tolochatracks-web`, subir ambas ramas y marcar `dev` como predeterminada; comprobar con `gh repo view`.
-- [ ] 1.4 Activar las alertas y las actualizaciones de seguridad de Dependabot; comprobar con `gh api`.
+- [x] 1.3 Pedir confirmación a la persona responsable y crear el repositorio público `izquierdojl/tolochatracks-web`, subir ambas ramas y marcar `dev` como predeterminada; comprobar con `gh repo view`.
+- [x] 1.4 Activar las alertas y las actualizaciones de seguridad de Dependabot; comprobar con `gh api`.
 
 ## 2. Estructura del monorepo
 
@@ -54,18 +54,18 @@ Cada test lleva en su nombre el del escenario que cubre.
 ## 7. Versiones e integración continua
 
 - [x] 7.1 Crear los scripts que suben la versión en todos los paquetes y la comprueban frente a la última publicada; comprobar con tests unitarios los cuatro escenarios de «Versión nueva en cada publicación».
-- [ ] 7.2 Crear el workflow de CI con los trabajos `calidad`, `integracion`, `navegador`, `imagen` y `version` según la tabla de `design.md`; comprobar con tests que leen el YAML y con una ejecución correcta en `dev`.
+- [x] 7.2 Crear el workflow de CI con los trabajos `calidad`, `integracion`, `navegador`, `imagen` y `version` según la tabla de `design.md`; comprobar con tests que leen el YAML y con una ejecución correcta en `dev`.
 - [x] 7.3 Crear el workflow de publicación, con la lógica de etiquetas existentes en un script; comprobar con tests los cuatro escenarios de «Publicación automática».
 - [x] 7.4 Crear `.github/dependabot.yml` según `design.md`; comprobar con un test que lee el YAML los escenarios «Configuración semanal» y «Versiones LTS».
-- [ ] 7.5 Crear el script de solo lectura que comprueba ramas, protección y seguridad del repositorio; comprobar que detecta como pendiente la protección de `main` antes de activarla.
+- [x] 7.5 Crear el script de solo lectura que comprueba ramas, protección y seguridad del repositorio; comprobar que detecta como pendiente la protección de `main` antes de activarla.
 - [x] 7.6 Documentar en `docs/desarrollo.md` ramas, comprobaciones, publicación y qué hacer si la protección bloquea una urgencia; comprobar que los comandos coinciden con los de `package.json`.
 
 ## 8. Comprobación integrada
 
 - [x] 8.1 Ejecutar en local `npm run verify`, los tests de integración, los de navegador, la compilación y el script de humo; comprobar que todos terminan bien.
 - [x] 8.2 Comprobar que cada escenario de las cinco specs tiene al menos un test o una comprobación del script correspondiente.
-- [ ] 8.3 Comprobar en una rama temporal que un test unitario fallido hace fallar la CI, y borrar esa rama.
-- [ ] 8.4 Proteger `main` según la spec; comprobar que el script de la tarea 7.5 termina bien.
+- [x] 8.3 Comprobar en una rama temporal que un test unitario fallido hace fallar la CI, y borrar esa rama.
+- [x] 8.4 Proteger `main` según la spec; comprobar que el script de la tarea 7.5 termina bien.
 - [ ] 8.5 Abrir el PR de `dev` a `main` con la versión `0.1.0`; comprobar que los cinco trabajos terminan bien.
 - [ ] 8.6 Tras la revisión y la fusión del PR por una persona, comprobar las imágenes `0.1.0` y `latest`, la etiqueta y la release, y que la imagen se puede descargar sin iniciar sesión.
 
