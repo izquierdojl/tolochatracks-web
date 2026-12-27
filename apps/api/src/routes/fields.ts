@@ -1,5 +1,6 @@
 // Los datos de entrada que comparten las operaciones de rutas, etiquetas y papelera.
 import { z } from "zod";
+import { ACTIVITIES } from "../calculations/types.ts";
 import {
   cleanName,
   cleanNotes,
@@ -8,6 +9,7 @@ import {
   length,
   MAX_NAME_LENGTH,
   MAX_NOTES_LENGTH,
+  MAX_ROUTE_TAGS,
   MAX_TAG_LENGTH,
 } from "../tags/names.ts";
 import { decodeCursor } from "../tracks/list.ts";
@@ -41,6 +43,14 @@ export const tagName = z
     `Debe tener de 1 a ${MAX_TAG_LENGTH} caracteres y ninguna coma`,
   )
   .transform(cleanTag);
+
+export const activity = z.enum(ACTIVITIES).optional();
+
+/** `etiqueta`, una o repetida. */
+export const tagFilter = z
+  .union([textId, z.array(textId).max(MAX_ROUTE_TAGS)])
+  .transform((value) => [value].flat())
+  .optional();
 
 export const tagView = z.object({ id: z.number().int(), nombre: z.string() });
 

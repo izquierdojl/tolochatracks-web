@@ -1,5 +1,5 @@
 /** Adónde se va al entrar sin un destino. */
-const HOME = "/rutas";
+const HOME = "/";
 
 /** Dirección a la que volver tras entrar: nunca fuera de la propia web. */
 export function safeReturn(value: string | null, origin: string): string {

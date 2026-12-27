@@ -14,6 +14,7 @@ import {
   YAxis,
 } from "recharts";
 import type { Coordinates, Sample, Statistics } from "../../tracks/queries.ts";
+import { margin, tick, tooltipStyle } from "./chartStyles.ts";
 import { Choice } from "./Choice.tsx";
 
 type Metric = "distancia" | "velocidad" | "altitud" | "minutos";
@@ -84,20 +85,6 @@ function ActiveSample({ onPosition }: { onPosition: OnPosition }) {
   useEffect(() => () => onPosition(null), [onPosition]);
   return null;
 }
-
-const tick = { fill: "var(--muted)", fontSize: 12 };
-const tooltipStyle = {
-  contentStyle: {
-    background: "var(--surface-raised)",
-    border: "1px solid var(--line-strong)",
-    borderRadius: 8,
-  },
-  labelStyle: { color: "var(--muted)" },
-  itemStyle: { color: "var(--foreground)" },
-  isAnimationActive: false,
-  separator: "",
-};
-const margin = { top: 8, right: 8, bottom: 0, left: 0 };
 
 export function Charts({
   statistics,

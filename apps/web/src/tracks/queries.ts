@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import { api } from "../api/client.ts";
 import type { Activity } from "./activities.ts";
 import { withParams } from "./filters.ts";
+import type { Figures, Period } from "./overview.ts";
 import type { SplitConfig } from "./format.ts";
 
 export interface Tag {
@@ -69,6 +70,29 @@ export interface Calendar {
   dias: CalendarDay[];
   totales: Totals;
 }
+
+export interface YearCalendar {
+  anio: string;
+  dias: CalendarDay[];
+  totales: Totals;
+}
+
+export interface Overview {
+  periodo: Period;
+  desde: string;
+  hasta: string;
+  totales: Figures;
+  tramos: (Figures & { desde: string })[];
+  actividades: (Figures & { actividad: Activity })[];
+  sinFiltros: { cuenta: number; periodo: number };
+}
+
+export interface RouteRecord {
+  valor: number;
+  ruta: { id: number; nombre: string | null; actividad: Activity; inicio: string };
+}
+
+export type Records = Record<"distancia" | "tiempoActivo" | "desnivelPositivo", RouteRecord | null>;
 
 export type Coordinates = [lat: number, lon: number];
 
@@ -157,6 +181,36 @@ export function useCalendar(filters: Query) {
   });
 }
 
+export function useOverview(request: Query, enabled: boolean) {
+  return useQuery({
+    queryKey: ["overview", request],
+    queryFn: () => api<Overview>(`/estadisticas?${queryString(request)}`),
+    // Al cambiar de periodo se sigue viendo el anterior hasta que llega el nuevo.
+    placeholderData: (previous) => previous,
+    enabled,
+    retry: false,
+  });
+}
+
+export function useRecords(filters: Query, enabled: boolean) {
+  return useQuery({
+    queryKey: ["records", filters],
+    queryFn: () => api<Records>(`/estadisticas/records?${queryString(filters)}`),
+    placeholderData: (previous) => previous,
+    enabled,
+    retry: false,
+  });
+}
+
+export function useYearCalendar(filters: Query) {
+  return useQuery({
+    queryKey: ["calendar", "year", filters],
+    queryFn: () => api<YearCalendar>(`/rutas/calendario/anual?${queryString(filters)}`),
+    placeholderData: (previous) => previous,
+    retry: false,
+  });
+}
+
 export function useTags() {
   return useQuery({
     queryKey: ["tags"],
@@ -182,8 +236,8 @@ export function useRefresh() {
   return useCallback(
     () =>
       Promise.all(
-        ["routes", "calendar", "tags", "trash", "statistics", "path"].map((key) =>
-          client.invalidateQueries({ queryKey: [key] }),
+        ["routes", "calendar", "tags", "trash", "statistics", "path", "overview", "records"].map(
+          (key) => client.invalidateQueries({ queryKey: [key] }),
         ),
       ),
     [client],

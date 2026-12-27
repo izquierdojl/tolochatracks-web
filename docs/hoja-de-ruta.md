@@ -16,7 +16,7 @@ Seguimiento de lo que queda por hacer y de las decisiones que lo condicionan. Ac
 | 3 | `importacion-y-calculos` | Importar JSON y GPX, y calcular las cifras | Archivado el 27/12/2026 |
 | 4 | `historial-y-detalle` | Consultar y descargar rutas | Archivado el 27/12/2026 |
 | 5 | `edicion-y-papelera` | Editar, etiquetar, borrar y restaurar rutas | Archivado el 27/12/2026 |
-| 6 | `panel-estadisticas` | Evolución, reparto y récords | Pendiente |
+| 6 | `panel-estadisticas` | Panel de estadísticas, calendario anual y récords | Archivado el 27/12/2026 |
 
 ### 2. `cuentas-y-acceso`
 
@@ -61,10 +61,12 @@ Archivado el 27/12/2026. Las specs vigentes describen lo construido.
 
 ### 6. `panel-estadisticas`
 
-- [ ] Evolución por semana, mes y año.
-- [ ] Vista anual del calendario.
-- [ ] Reparto por actividad y filtro por etiqueta.
-- [ ] Récords, como la ruta más larga o la de mayor desnivel.
+Archivado el 27/12/2026. Las specs vigentes describen lo construido; la propuesta y sus decisiones están en [`openspec/changes/archive/2026-12-27-panel-estadisticas`](../openspec/changes/archive/2026-12-27-panel-estadisticas/proposal.md).
+
+- [x] Evolución por semana, mes y año.
+- [x] Vista anual del calendario.
+- [x] Reparto por actividad y filtro por etiqueta.
+- [x] Récords de distancia, tiempo activo y desnivel positivo.
 
 ## Mejoras técnicas pendientes
 
@@ -101,6 +103,7 @@ Proceden de la verificación de `base-proyecto-y-ci`. Ninguna es crítica.
 | 27/12/2026 | Las etiquetas se crean al usarlas y se gestionan en una página. Hasta 40 caracteres y 20 por ruta; no distinguen mayúsculas, sí acentos. |
 | 27/12/2026 | Las descargas en GPX y JSON incluyen nombre, notas y etiquetas. La web avisa de que se comparten las notas. |
 | 27/12/2026 | La purga de la papelera corre al arrancar y cada hora. Una ruta deja de ser accesible a los 30 días, aunque no se haya purgado. |
+| 27/12/2026 | Con `panel-estadisticas`, al entrar sin destino se irá al panel. Sustituye a la decisión de ir al historial, vigente hasta entonces. |
 
 ## Fuera de la primera versión
 

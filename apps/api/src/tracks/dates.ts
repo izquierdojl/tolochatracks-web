@@ -47,3 +47,37 @@ export function localDate(instant: Date, timeZone: string): string {
     .toPlainDate()
     .toString();
 }
+
+export const PERIODS = ["semana", "mes", "anual"] as const;
+export type Period = (typeof PERIODS)[number];
+
+export interface PeriodDays {
+  /** Primer y último día, `AAAA-MM-DD`, incluidos. */
+  from: string;
+  to: string;
+  /** El primer día de cada tramo: cada día o, en el año, cada mes. */
+  parts: string[];
+}
+
+/** La semana (de lunes a domingo), el mes o el año que contiene la fecha. */
+export function periodDays(period: Period, date: string): PeriodDays {
+  const day = Temporal.PlainDate.from(date);
+  let first: Temporal.PlainDate;
+  let count: number;
+  if (period === "semana") {
+    first = day.subtract({ days: day.dayOfWeek - 1 });
+    count = 7;
+  } else if (period === "mes") {
+    first = day.with({ day: 1 });
+    count = day.daysInMonth;
+  } else {
+    first = day.with({ month: 1, day: 1 });
+    count = 12;
+  }
+  const step = period === "anual" ? { months: 1 } : { days: 1 };
+  const parts = [first];
+  while (parts.length < count) parts.push(parts[parts.length - 1]!.add(step));
+  const last = parts[parts.length - 1]!;
+  const to = period === "anual" ? last.with({ day: 31 }) : last;
+  return { from: first.toString(), to: to.toString(), parts: parts.map((part) => part.toString()) };
+}

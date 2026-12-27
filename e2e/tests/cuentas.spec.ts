@@ -31,34 +31,34 @@ test.describe("Páginas privadas", () => {
     await expect(heading(page, "Mi cuenta")).toBeVisible();
   });
 
-  test("Entrar sin destino: desde la portada se va al historial", async ({ page, baseURL }) => {
+  test("Entrar sin destino: desde la portada se va al panel", async ({ page, baseURL }) => {
     const person = await createPerson(baseURL!);
 
     await page.goto("/");
     await page.getByRole("banner").getByRole("link", { name: "Entrar" }).click();
     await fillLogin(page, person.email, person.password);
 
-    await expect(heading(page, "Rutas")).toBeVisible();
-    await expect(page).toHaveURL(`${baseURL}/rutas`);
+    await expect(heading(page, "Panel")).toBeVisible();
+    await expect(page).toHaveURL(`${baseURL}/`);
   });
 
-  test("Destino externo: tras entrar se va al historial", async ({ page, baseURL }) => {
+  test("Destino externo: tras entrar se va al panel", async ({ page, baseURL }) => {
     const person = await createPerson(baseURL!);
 
     await page.goto("/acceso?volver=https%3A%2F%2Fotro.example%2Fruta");
     await fillLogin(page, person.email, person.password);
 
-    await expect(heading(page, "Rutas")).toBeVisible();
-    await expect(page).toHaveURL(`${baseURL}/rutas`);
+    await expect(heading(page, "Panel")).toBeVisible();
+    await expect(page).toHaveURL(`${baseURL}/`);
   });
 
-  test("Sesión ya iniciada: la pantalla de acceso lleva al historial", async ({ page, baseURL }) => {
+  test("Sesión ya iniciada: la pantalla de acceso lleva al panel", async ({ page, baseURL }) => {
     await signIn(page, await createPerson(baseURL!));
 
     await page.goto("/acceso");
 
-    await expect(heading(page, "Rutas")).toBeVisible();
-    await expect(page).toHaveURL(`${baseURL}/rutas`);
+    await expect(heading(page, "Panel")).toBeVisible();
+    await expect(page).toHaveURL(`${baseURL}/`);
   });
 
   test("sin sesión se ven la portada, «Acerca de», el acceso y la página inexistente", async ({
@@ -476,7 +476,7 @@ test.describe("Página de la cuenta propia", () => {
     await tabTo(create);
     await page.keyboard.press("Enter");
     await type(dialog.getByLabel("Correo"), email);
-    await type(dialog.getByLabel("Nombre"), "Por teclado");
+    await type(dialog.getByLabel("Nombre"), "Alta por teclado");
     await page.keyboard.press("Enter");
     await expect(dialog.locator("code")).toBeVisible();
     await tabTo(dialog.getByRole("button", { name: "Cerrar", exact: true }));
