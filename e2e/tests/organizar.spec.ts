@@ -3,20 +3,29 @@ import { expect, test } from "./fixtures.ts";
 import { card, cards, edit, main, open, review } from "./organizar.ts";
 import { at, tabTo, track } from "./rutas.ts";
 
-const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+const button = (page: Page, name: string) =>
+  page.getByRole("button", { name, exact: true });
 const search = (page: Page) => page.getByLabel("Buscar en nombre y notas");
 const totals = (page: Page) => page.locator('dl[aria-label="Totales"]');
-const selection = (page: Page) => page.getByRole("group", { name: "Selección" });
+const selection = (page: Page) =>
+  page.getByRole("group", { name: "Selección" });
 const boxes = (page: Page) => main(page).locator("li input[type=checkbox]");
-const box = (page: Page, name: string) => page.getByRole("checkbox", { name: new RegExp(name) });
+const box = (page: Page, name: string) =>
+  page.getByRole("checkbox", { name: new RegExp(name) });
 const dialog = (page: Page) => page.getByRole("dialog");
-const filter = (page: Page) => page.locator("summary", { hasText: "Etiquetas" });
+const filter = (page: Page) =>
+  page.locator("summary", { hasText: "Etiquetas" });
 const option = (page: Page, name: string) =>
   page.getByRole("group", { name: "Filtrar por etiquetas" }).getByLabel(name);
 
-const many = (count: number) => Array.from({ length: count }, (_, i) => track(i * 3600));
+const many = (count: number) =>
+  Array.from({ length: count }, (_, i) => track(i * 3600));
 
-async function history(page: Page, baseURL: string, tracks?: ReturnType<typeof many>) {
+async function history(
+  page: Page,
+  baseURL: string,
+  tracks?: ReturnType<typeof many>,
+) {
   const ids = await open(page, baseURL, tracks);
   await page.goto("/rutas");
   await expect(cards(page).first()).toBeVisible();
@@ -40,7 +49,9 @@ test.describe("Filtros en la página con texto y etiquetas", () => {
   }) => {
     await history(page, baseURL!);
     const announced = (text: string) =>
-      main(page).getByRole("status").filter({ hasText: new RegExp(`^${text}$`) });
+      main(page)
+        .getByRole("status")
+        .filter({ hasText: new RegExp(`^${text}$`) });
 
     await search(page).pressSequentially("umbria", { delay: 30 });
 
@@ -55,6 +66,44 @@ test.describe("Filtros en la página con texto y etiquetas", () => {
     await button(page, "Quitar filtros").click();
     await expect(search(page)).toHaveValue("");
     await expect(cards(page)).toHaveCount(3);
+  });
+
+  test("Buscar mientras se escribe: no pierde letras si la dirección se actualiza tarde", async ({
+    page,
+    baseURL,
+  }) => {
+    await history(page, baseURL!);
+    await expect(cards(page)).toHaveCount(3);
+    // Justo al cambiar la dirección a «um», antes de que la página se repinte,
+    // se teclea otra letra; y otra más cuando ya se ha repintado.
+    await page.evaluate(() => {
+      const input = document.querySelector<HTMLInputElement>(
+        'input[type="search"]',
+      )!;
+      const setValue = Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      )!.set!;
+      const type = (letter: string) => {
+        setValue.call(input, input.value + letter);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      };
+      const replace = window.history.replaceState.bind(window.history);
+      let typed = false;
+      window.history.replaceState = (...args) => {
+        replace(...args);
+        if (typed || !String(args[2]).endsWith("texto=um")) return;
+        typed = true;
+        queueMicrotask(() => type("b"));
+        setTimeout(() => type("r"), 100);
+      };
+    });
+
+    await search(page).fill("um");
+
+    await expect(page).toHaveURL(/texto=um[a-z]+$/);
+    await expect(search(page)).toHaveValue("umbr");
+    await expect(page).toHaveURL(/texto=umbr$/);
   });
 
   test("Filtrar por etiquetas en la página: elegir dos y quitar una, también al recargar", async ({
@@ -110,7 +159,9 @@ test.describe("Filtros en la página con texto y etiquetas", () => {
 
     await expect(search(page)).toHaveValue("senda");
     await expect(button(page, "Quitar filtro Nieve")).toBeVisible();
-    await expect(page.locator('dl[aria-label="Totales del mes"]')).toContainText("Rutas1");
+    await expect(
+      page.locator('dl[aria-label="Totales del mes"]'),
+    ).toContainText("Rutas1");
     await page.getByRole("link", { name: "Lista" }).click();
     await expect(page.getByLabel("Desde")).toHaveValue("2027-01-01");
   });
@@ -146,14 +197,19 @@ test.describe("Selección de varias rutas", () => {
     await button(page, "Seleccionar todas").click();
 
     await expect(selection(page)).toContainText("100 rutas seleccionadas");
-    await expect(selection(page)).toContainText("El máximo es de 100 rutas a la vez");
+    await expect(selection(page)).toContainText(
+      "El máximo es de 100 rutas a la vez",
+    );
     await expect(boxes(page).nth(99)).toBeChecked();
     await expect(boxes(page).nth(100)).not.toBeChecked();
     await boxes(page).nth(100).click();
     await expect(boxes(page).nth(100)).not.toBeChecked();
   });
 
-  test("Cambiar los filtros: la selección se vacía y se anuncia", async ({ page, baseURL }) => {
+  test("Cambiar los filtros: la selección se vacía y se anuncia", async ({
+    page,
+    baseURL,
+  }) => {
     await history(page, baseURL!);
     await button(page, "Seleccionar").click();
     await box(page, "Senda").check();
@@ -162,7 +218,9 @@ test.describe("Selección de varias rutas", () => {
 
     await expect(selection(page)).toContainText("0 rutas seleccionadas");
     await expect(
-      page.getByRole("status").filter({ hasText: "se ha vaciado la selección" }),
+      page
+        .getByRole("status")
+        .filter({ hasText: "se ha vaciado la selección" }),
     ).toHaveCount(1);
     await expect(box(page, "Senda")).not.toBeChecked();
   });
@@ -191,7 +249,9 @@ test.describe("Selección de varias rutas", () => {
     await expect(items).toHaveCount(30);
     await expect(items.first()).toContainText("Pirineos");
     await expect(items.last()).toContainText("Pirineos");
-    await expect(main(page).locator("li").getByText("Pendiente")).toHaveCount(0);
+    await expect(main(page).locator("li").getByText("Pendiente")).toHaveCount(
+      0,
+    );
     await expect(selection(page)).toContainText("0 rutas seleccionadas");
   });
 
@@ -204,13 +264,17 @@ test.describe("Selección de varias rutas", () => {
     await box(page, "Senda").check();
     await box(page, "Pinar").check();
     // Otra pestaña la borra mientras tanto.
-    await page.request.post("/api/v1/rutas/papelera", { data: { rutas: [ids[0]] } });
+    await page.request.post("/api/v1/rutas/papelera", {
+      data: { rutas: [ids[0]] },
+    });
 
     await button(page, "Etiquetar").click();
     await dialog(page).getByLabel("Añadir etiquetas").fill("Nueva");
     await button(page, "Aplicar").click();
 
-    await expect(dialog(page).getByRole("alert")).toContainText("ya no está disponible");
+    await expect(dialog(page).getByRole("alert")).toContainText(
+      "ya no está disponible",
+    );
     await button(page, "Cancelar").click();
     await expect(box(page, "Senda")).toBeChecked();
     await expect(box(page, "Pinar")).toBeChecked();
@@ -218,7 +282,10 @@ test.describe("Selección de varias rutas", () => {
     expect(tags.etiquetas).toEqual([]);
   });
 
-  test("Selección accesible: con el teclado a 360 píxeles", async ({ page, baseURL }, testInfo) => {
+  test("Selección accesible: con el teclado a 360 píxeles", async ({
+    page,
+    baseURL,
+  }, testInfo) => {
     await page.setViewportSize({ width: 360, height: 740 });
     await history(page, baseURL!, [
       track(at("2026-05-02T08:00:00Z"), "hiking", "Recorrido".repeat(20)),

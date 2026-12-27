@@ -12,7 +12,8 @@ test.describe("Inicio según la sesión", () => {
     await newPerson(page, baseURL!);
     await page.addInitScript((welcome) => {
       new MutationObserver(() => {
-        if (document.body?.textContent?.includes(welcome)) Object.assign(window, { seen: true });
+        if (document.body?.textContent?.includes(welcome))
+          Object.assign(window, { seen: true });
       }).observe(document, { subtree: true, childList: true });
     }, WELCOME);
 
@@ -48,10 +49,15 @@ test.describe("Inicio según la sesión", () => {
 
     await page.goto("/");
 
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Elige una contraseña nueva");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Elige una contraseña nueva",
+    );
     await page.getByLabel("Contraseña actual").fill(person.password);
     await page.getByLabel("Contraseña nueva").fill(PASSWORD);
-    await page.getByRole("main").getByRole("button", { name: /contraseña/i }).click();
+    await page
+      .getByRole("main")
+      .getByRole("button", { name: /contraseña/i })
+      .click();
     await expect(page).toHaveURL(`${baseURL}/`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Panel");
   });
@@ -78,11 +84,24 @@ test.describe("Inicio según la sesión", () => {
     baseURL,
   }) => {
     await newPerson(page, baseURL!);
-    await page.route("**/api/v1/sesion", (route) => route.abort());
+    // Fuera de la página de la cuenta: sus peticiones en curso no se cuentan.
+    await page.goto("about:blank");
+    // El servicio responde después de que falle la sesión: la app vuelve a
+    // preguntar sola una vez. Hay que esperarlo antes de dejar pasar la consulta.
+    let failures = 0;
+    await page.route("**/api/v1/sesion", async (route) => {
+      await route.abort();
+      failures += 1;
+    });
+    await page.route("**/api/v1/health", async (route) => {
+      await expect.poll(() => failures).toBeGreaterThan(0);
+      await route.continue();
+    });
 
     await page.goto("/");
 
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(WELCOME);
+    await expect.poll(() => failures).toBe(2);
     const alert = page.getByRole("alert");
     await expect(alert).toContainText("No se puede comprobar la sesión.");
     await page.unroute("**/api/v1/sesion");
@@ -99,7 +118,8 @@ test.describe("Inicio según la sesión", () => {
     await page.goto("/", { waitUntil: "networkidle" });
 
     expect(scripts.length).toBeGreaterThan(0);
-    for (const script of await Promise.all(scripts)) expect(script).not.toContain("recharts");
+    for (const script of await Promise.all(scripts))
+      expect(script).not.toContain("recharts");
   });
 });
 

@@ -14,11 +14,19 @@ export function SearchField({
 }) {
   const [draft, setDraft] = useState(value ?? "");
   const [seen, setSeen] = useState(value);
+  // Lo aplicado desde aquí que aún no se ha visto en la dirección.
+  const [sent, setSent] = useState<(string | undefined)[]>([]);
   const written = draft.trim() ? draft : undefined;
-  // La dirección ha cambiado por otra vía, como «Quitar filtros».
   if (value !== seen) {
     setSeen(value);
-    if (value !== written) setDraft(value ?? "");
+    const own = sent.indexOf(value);
+    // La dirección va por detrás de lo escrito: no se toca el campo.
+    if (own >= 0) setSent(sent.slice(own + 1));
+    else {
+      // Ha cambiado por otra vía, como «Quitar filtros».
+      setSent([]);
+      if (value !== written) setDraft(value ?? "");
+    }
   }
   const apply = useRef(onChange);
   useEffect(() => {
@@ -40,10 +48,11 @@ export function SearchField({
             const next = event.target.value;
             setDraft(next);
             clearTimeout(timer.current);
-            timer.current = setTimeout(
-              () => apply.current(next.trim() ? next : undefined),
-              DELAY_MS,
-            );
+            timer.current = setTimeout(() => {
+              const applied = next.trim() ? next : undefined;
+              setSent((values) => [...values, applied]);
+              apply.current(applied);
+            }, DELAY_MS);
           }}
         />
       )}
