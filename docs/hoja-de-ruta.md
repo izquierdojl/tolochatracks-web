@@ -16,7 +16,7 @@ Seguimiento de lo que queda por hacer y de las decisiones que lo condicionan. Ac
 | 3 | `importacion-y-calculos` | Importar JSON y GPX, y calcular las cifras | Archivado el 27/12/2026 |
 | 4 | `historial-y-detalle` | Consultar y descargar rutas | Archivado el 27/12/2026 |
 | 5 | `edicion-y-papelera` | Editar, etiquetar, borrar y restaurar rutas | Archivado el 27/12/2026 |
-| 6 | `panel-estadisticas` | Evolución, reparto y récords | Explorado; falta la propuesta |
+| 6 | `panel-estadisticas` | Panel de estadísticas, calendario anual y récords | Archivado el 27/12/2026 |
 
 ### 2. `cuentas-y-acceso`
 
@@ -61,38 +61,12 @@ Archivado el 27/12/2026. Las specs vigentes describen lo construido.
 
 ### 6. `panel-estadisticas`
 
-- [ ] Evolución por semana, mes y año.
-- [ ] Vista anual del calendario.
-- [ ] Reparto por actividad y filtro por etiqueta.
-- [ ] Récords de distancia, tiempo activo y desnivel positivo.
+Archivado el 27/12/2026. Las specs vigentes describen lo construido; la propuesta y sus decisiones están en [`openspec/changes/archive/2026-12-27-panel-estadisticas`](../openspec/changes/archive/2026-12-27-panel-estadisticas/proposal.md).
 
-Explorado el 27/12/2026; falta escribir la propuesta. Decisiones acordadas:
-
-**Contenido**
-- **Cifras:** rutas, distancia, tiempo activo, desnivel positivo y media. La gráfica muestra una cada vez y empieza por la distancia.
-- **Media:** distancia sumada entre tiempo activo sumado, no la media de las medias. En min/km para correr, caminar y senderismo; en km/h para bicicleta y otras.
-- **Media con «Todas»:** no está disponible en la gráfica, que pasa a distancia. El reparto la muestra siempre por actividad.
-- **Periodos:** una semana o un mes por días, o un año por meses, con flechas para ir al anterior y al siguiente. Los totales y el reparto son del mismo periodo.
-- **Récords:** históricos; no dependen del periodo, pero sí de los filtros. Cada uno muestra la fecha y la actividad y enlaza con su ruta. En un empate gana la más antigua; sin valor, «—».
-
-**Filtros y ubicación**
-- **Filtros:** una actividad o «Todas», y varias etiquetas a la vez; la ruta debe tenerlas todas.
-- **Reparto:** respeta el periodo y las etiquetas, pero ignora el filtro de actividad y resalta la elegida.
-- **Ubicación:** en `/` con sesión; sin ella se mantiene la presentación. Al entrar sin destino se va al panel, no al historial. Modifica la spec `aplicacion-web`.
-- **Dirección:** guarda el periodo y los filtros, con las etiquetas por identificador. Ante un valor no válido, la API devuelve 400 y la web ignora solo ese valor, como el historial. Por defecto se ve el mes actual, «Todas» y sin etiquetas.
-- **Vista anual del calendario:** en el historial, no en el panel. Muestra doce meses pequeños con los días con rutas marcados y usa los filtros del calendario. Al pulsar un mes se abre su vista mensual. Modifica la spec `historial-rutas`.
-
-**Casos límite**
-- **Fechas:** la semana empieza en lunes. Una ruta que cruza la medianoche cuenta entera en el día en que empezó, según la zona horaria actual de la cuenta.
-- **Días o meses sin rutas:** barra a cero, y hueco en la media.
-- **Rutas sin altitud:** no suman desnivel ni compiten por su récord, y se avisa de cuántas son. Si ninguna la tiene, se muestra «—».
-- **Papelera:** sus rutas no cuentan hasta que se restauran.
-- **Estados:** se distinguen la cuenta sin rutas, que invita a importar; el periodo vacío; los filtros sin resultados, con un botón para quitarlos, y el error, con un botón para reintentar.
-- **Permisos:** solo rutas propias, también para el administrador. Una etiqueta ajena responde igual que una inexistente.
-
-**Enfoque técnico previsto:** sin tablas ni dependencias nuevas. Las cifras ya se guardan por ruta, y una ruta sin altitud tiene vacías la mínima y la máxima. Los totales se calculan al consultar y la API agrupa por días, sin depender de las tablas de zonas horarias de MariaDB.
-
-**Fuera de este cambio:** comparación con el periodo anterior, objetivos, mejores tiempos por distancia y exportación de estadísticas.
+- [x] Evolución por semana, mes y año.
+- [x] Vista anual del calendario.
+- [x] Reparto por actividad y filtro por etiqueta.
+- [x] Récords de distancia, tiempo activo y desnivel positivo.
 
 ## Mejoras técnicas pendientes
 
