@@ -5,13 +5,16 @@ import request from "supertest";
 import { afterAll, describe, expect, it } from "vitest";
 import { testApp } from "../helpers.ts";
 
-const dir = mkdtempSync(join(tmpdir(), "tt-web-"));
+// Dentro de una carpeta oculta: la instalación puede estar en cualquier ruta.
+const temp = mkdtempSync(join(tmpdir(), "tt-web-"));
+const dir = join(temp, ".oculta");
+mkdirSync(dir);
 writeFileSync(join(dir, "index.html"), "<!doctype html><title>web</title>");
 mkdirSync(join(dir, "assets"));
 writeFileSync(join(dir, "assets", "app.js"), "// app");
 const app = testApp({ staticDir: dir });
 
-afterAll(() => rmSync(dir, { recursive: true, force: true }));
+afterAll(() => rmSync(temp, { recursive: true, force: true }));
 
 describe("Web servida por la API", () => {
   it.each(["/", "/acerca", "/una/direccion/interna"])(
