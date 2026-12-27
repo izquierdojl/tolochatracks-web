@@ -78,8 +78,9 @@ Explorado el 27/12/2026; falta escribir la propuesta. Decisiones acordadas:
 **Filtros y ubicación**
 - **Filtros:** una actividad o «Todas», y varias etiquetas a la vez; la ruta debe tenerlas todas.
 - **Reparto:** respeta el periodo y las etiquetas, pero ignora el filtro de actividad y resalta la elegida.
-- **Ubicación:** en `/` con sesión; sin ella se mantiene la presentación. Modifica la spec `aplicacion-web`.
-- **Dirección:** guarda el periodo y los filtros, con las etiquetas por identificador. Ante un valor no válido, la API devuelve 400 y la web vuelve al mes actual, «Todas» y sin etiquetas.
+- **Ubicación:** en `/` con sesión; sin ella se mantiene la presentación. Al entrar sin destino se va al panel, no al historial. Modifica la spec `aplicacion-web`.
+- **Dirección:** guarda el periodo y los filtros, con las etiquetas por identificador. Ante un valor no válido, la API devuelve 400 y la web ignora solo ese valor, como el historial. Por defecto se ve el mes actual, «Todas» y sin etiquetas.
+- **Vista anual del calendario:** en el historial, no en el panel. Muestra doce meses pequeños con los días con rutas marcados y usa los filtros del calendario. Al pulsar un mes se abre su vista mensual. Modifica la spec `historial-rutas`.
 
 **Casos límite**
 - **Fechas:** la semana empieza en lunes. Una ruta que cruza la medianoche cuenta entera en el día en que empezó, según la zona horaria actual de la cuenta.
@@ -92,11 +93,6 @@ Explorado el 27/12/2026; falta escribir la propuesta. Decisiones acordadas:
 **Enfoque técnico previsto:** sin tablas ni dependencias nuevas. Las cifras ya se guardan por ruta, y una ruta sin altitud tiene vacías la mínima y la máxima. Los totales se calculan al consultar y la API agrupa por días, sin depender de las tablas de zonas horarias de MariaDB.
 
 **Fuera de este cambio:** comparación con el periodo anterior, objetivos, mejores tiempos por distancia y exportación de estadísticas.
-
-**Por decidir antes de la propuesta**
-- [ ] Si al entrar sin destino se sigue yendo al historial, como ahora, o se va al panel.
-- [ ] Qué muestra la vista anual del calendario y dónde se sitúa.
-- [ ] Si una dirección con un valor no válido vuelve a la vista por defecto, como se acordó, o ignora solo ese filtro, como hace el historial.
 
 ## Mejoras técnicas pendientes
 
@@ -133,6 +129,7 @@ Proceden de la verificación de `base-proyecto-y-ci`. Ninguna es crítica.
 | 27/12/2026 | Las etiquetas se crean al usarlas y se gestionan en una página. Hasta 40 caracteres y 20 por ruta; no distinguen mayúsculas, sí acentos. |
 | 27/12/2026 | Las descargas en GPX y JSON incluyen nombre, notas y etiquetas. La web avisa de que se comparten las notas. |
 | 27/12/2026 | La purga de la papelera corre al arrancar y cada hora. Una ruta deja de ser accesible a los 30 días, aunque no se haya purgado. |
+| 27/12/2026 | Con `panel-estadisticas`, al entrar sin destino se irá al panel. Sustituye a la decisión de ir al historial, vigente hasta entonces. |
 
 ## Fuera de la primera versión
 
