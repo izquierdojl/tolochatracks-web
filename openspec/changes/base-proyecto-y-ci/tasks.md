@@ -67,7 +67,7 @@ Cada test lleva en su nombre el del escenario que cubre.
 - [x] 8.3 Comprobar en una rama temporal que un test unitario fallido hace fallar la CI, y borrar esa rama.
 - [x] 8.4 Proteger `main` según la spec; comprobar que el script de la tarea 7.5 termina bien.
 - [x] 8.5 Abrir el PR de `dev` a `main` con la versión `0.1.0`; comprobar que los cinco trabajos terminan bien.
-- [ ] 8.6 Tras la revisión y la fusión del PR por una persona, comprobar las imágenes `0.1.0` y `latest`, la etiqueta y la release, y que la imagen se puede descargar sin iniciar sesión.
+- [x] 8.6 Tras la revisión y la fusión del PR por una persona, comprobar las imágenes `0.1.0` y `latest`, la etiqueta y la release, y que la imagen se puede descargar sin iniciar sesión.
 
 ## Workflow follow-up
 
