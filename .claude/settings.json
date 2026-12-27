@@ -10,5 +10,8 @@
       "Skill(openspec-verify-change)",
       "Bash(openspec *)"
     ]
+  },
+  "attribution": {
+    "commit": ""
   }
 }
