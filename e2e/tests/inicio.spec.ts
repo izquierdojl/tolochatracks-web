@@ -112,7 +112,10 @@ test.describe("Páginas privadas", () => {
     const person = await newPerson(page, baseURL!);
     await uploadTracks(page, [track(0)]);
     await page.goto("/");
-    await expect(page.getByRole("radio", { name: "Año" })).toBeVisible();
+    // Con el panel ya cargado: una petición aún sin enviar saldría sin sesión y
+    // pediría entrar antes del clic. Los récords son lo último que aparece.
+    const records = page.getByRole("region", { name: "Récords de siempre" });
+    await expect(records.getByRole("link").first()).toBeVisible();
     await context.clearCookies();
 
     // Sin `check`: el botón desaparece en cuanto se pide entrar.
