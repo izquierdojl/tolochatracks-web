@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { type Account, toAccount } from "../accounts/model.ts";
 import type { Database } from "../db/database.ts";
+import { retryDeadlock } from "../db/deadlock.ts";
 import { SESSION_MAX_AGE_MS } from "./cookie.ts";
 
 const HOUR = 60 * 60 * 1000;
@@ -87,10 +88,15 @@ export async function deleteAccountSessions(db: Database, accountId: number): Pr
   await db.deleteFrom("sesiones").where("cuenta_id", "=", accountId).execute();
 }
 
+/**
+ * Primero se buscan, sin bloquear nada, y después se borran por su clave. Un único
+ * `DELETE` con la condición bloquearía también las sesiones vigentes.
+ */
 export async function deleteExpiredSessions(db: Database, now: Date): Promise<void> {
   const before = (ms: number) => new Date(now.getTime() - ms);
-  await db
-    .deleteFrom("sesiones")
+  const expired = await db
+    .selectFrom("sesiones")
+    .select("id_hash")
     .where((eb) =>
       eb.or([
         eb("creada_en", "<=", before(SESSION_MAX_AGE_MS)),
@@ -98,5 +104,11 @@ export async function deleteExpiredSessions(db: Database, now: Date): Promise<vo
         eb.and([eb("mantener", "=", true), eb("usada_en", "<=", before(KEPT_IDLE_MS))]),
       ]),
     )
+    .orderBy("id_hash")
     .execute();
+  for (const { id_hash } of expired) {
+    await retryDeadlock(() =>
+      db.deleteFrom("sesiones").where("id_hash", "=", id_hash).execute(),
+    );
+  }
 }

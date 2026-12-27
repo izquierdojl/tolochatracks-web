@@ -2,6 +2,7 @@ import type { AttemptLimiter } from "../auth/attempts.ts";
 import { tooManyAttempts, unauthenticated } from "../auth/errors.ts";
 import { type Identity, newSessionId } from "../auth/sessions.ts";
 import type { Database } from "../db/database.ts";
+import { retryDeadlock } from "../db/deadlock.ts";
 import { AppError } from "../errors.ts";
 import type { Account } from "./model.ts";
 import { hashPassword, normalizePassword, verifyPassword } from "./password.ts";
@@ -43,26 +44,28 @@ export async function changePassword(
 
   const hash = await hashPassword(passwords.next);
   const session = newSessionId();
-  await db.transaction().execute(async (trx) => {
-    const current = await findById(trx, account.id, true);
-    if (current?.passwordHash !== account.passwordHash) throw wrongCurrent();
-    await trx
-      .updateTable("cuentas")
-      .set({ clave_hash: hash, clave_temporal: false, clave_caduca_en: null })
-      .where("id", "=", account.id)
-      .execute();
-    await trx
-      .deleteFrom("sesiones")
-      .where("cuenta_id", "=", account.id)
-      .where("id_hash", "!=", sessionHash)
-      .execute();
-    const kept = await trx
-      .updateTable("sesiones")
-      .set({ id_hash: session.hash })
-      .where("id_hash", "=", sessionHash)
-      .executeTakeFirst();
-    if (!kept.numUpdatedRows) throw unauthenticated();
-  });
+  await retryDeadlock(() =>
+    db.transaction().execute(async (trx) => {
+      const current = await findById(trx, account.id, true);
+      if (current?.passwordHash !== account.passwordHash) throw wrongCurrent();
+      await trx
+        .updateTable("cuentas")
+        .set({ clave_hash: hash, clave_temporal: false, clave_caduca_en: null })
+        .where("id", "=", account.id)
+        .execute();
+      await trx
+        .deleteFrom("sesiones")
+        .where("cuenta_id", "=", account.id)
+        .where("id_hash", "!=", sessionHash)
+        .execute();
+      const kept = await trx
+        .updateTable("sesiones")
+        .set({ id_hash: session.hash })
+        .where("id_hash", "=", sessionHash)
+        .executeTakeFirst();
+      if (!kept.numUpdatedRows) throw unauthenticated();
+    }),
+  );
   return session.id;
 }
 
