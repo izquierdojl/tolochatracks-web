@@ -171,6 +171,18 @@ async function main() {
   noSecrets(first.env);
   compose(first.env, "unpause", "db");
 
+  step("Parada durante el arranque");
+  compose(first.env, "stop", "db");
+  compose(first.env, "up", "-d", "--no-build", "--no-deps", "app");
+  for (let i = 0; !must("docker", ["logs", "--since", "10s", container]).includes("Esperando a MariaDB"); i++) {
+    assert.ok(i < 40, "La aplicación no llegó a esperar a MariaDB");
+    await new Promise((done) => setTimeout(done, 250));
+  }
+  const waiting = Date.now();
+  must("docker", ["stop", "-t", "10", container]);
+  assert.ok(Date.now() - waiting < 10_000, "La parada ha tardado 10 segundos o más");
+  assert.equal(must("docker", ["inspect", "-f", "{{.State.ExitCode}}", container]), "0");
+
   console.log("Comprobación de humo correcta.");
 }
 

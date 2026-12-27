@@ -35,7 +35,8 @@ export function handleSignals(stop: () => Promise<void>, logger: Logger): void {
     stopping = true;
     logger.info(`Recibida ${signal}: parando`);
     stop().then(
-      () => process.exit(0),
+      // Conserva el código de error si el arranque falló mientras se paraba.
+      () => process.exit(),
       (error: unknown) => {
         logger.error("La parada ha fallado", error);
         process.exit(1);

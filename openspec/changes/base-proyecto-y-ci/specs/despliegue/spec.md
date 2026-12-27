@@ -66,6 +66,11 @@ La aplicación SHALL terminar las peticiones en curso y cerrar sus conexiones cu
 - **WHEN** se detiene el contenedor mientras se atiende una petición breve
 - **THEN** la petición recibe su respuesta y el proceso termina sin error
 
+#### Scenario: Parada durante el arranque
+
+- **WHEN** se detiene el contenedor mientras la aplicación espera a MariaDB
+- **THEN** deja de esperar y termina sin error en menos de 10 segundos
+
 ### Requirement: Guía de instalación
 
 El proyecto SHALL documentar en español la instalación, la actualización, la copia de seguridad, la restauración y la vuelta a una versión anterior.

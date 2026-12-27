@@ -31,15 +31,25 @@ function unwrap(action: "aplicar" | "revertir", { error, results }: MigrationRes
   return (results ?? []).map((result) => result.migrationName);
 }
 
-/** Aplica lo pendiente, en orden y con bloqueo entre procesos. */
+/**
+ * Aplica lo pendiente, en orden y con bloqueo entre procesos. Va de una en una
+ * para que una parada deje terminar la migración en curso y no empiece otra.
+ */
 export async function migrateToLatest(
   db: Database,
   migrations: Migrations,
   logger: Logger,
+  signal?: AbortSignal,
 ): Promise<string[]> {
-  const applied = unwrap("aplicar", await migrator(db, migrations).migrateToLatest());
-  for (const name of applied) logger.info(`Migración aplicada: ${name}`);
-  return applied;
+  const pending = migrator(db, migrations);
+  const applied: string[] = [];
+  for (;;) {
+    signal?.throwIfAborted();
+    const [name] = unwrap("aplicar", await pending.migrateUp());
+    if (!name) return applied;
+    logger.info(`Migración aplicada: ${name}`);
+    applied.push(name);
+  }
 }
 
 /** Revierte la última migración aplicada y devuelve su nombre, si había alguna. */

@@ -51,4 +51,23 @@ describe("Espera a la base de datos", () => {
       expect((failure as Error).message + lines.join()).not.toContain("s3creta");
     },
   );
+
+  it.each([
+    ["entre dos intentos", () => Promise.reject(new Error("ECONNREFUSED"))],
+    ["durante un intento", () => new Promise<void>(() => {})],
+  ])("se cancela al momento %s, sin dejar temporizadores", async (_case, ping) => {
+    const abort = new AbortController();
+    const waiting = waitForDatabase({
+      ...target,
+      ping,
+      logger: memoryLogger().logger,
+      signal: abort.signal,
+    }).catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(500);
+
+    abort.abort();
+
+    expect(await waiting).toBe(abort.signal.reason);
+    expect(vi.getTimerCount()).toBe(0);
+  });
 });

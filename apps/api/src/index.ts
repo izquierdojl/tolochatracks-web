@@ -5,14 +5,25 @@ import { handleSignals } from "./shutdown.ts";
 import { start } from "./start.ts";
 
 const logger = createLogger({ secrets: [process.env.DB_PASSWORD ?? ""] });
+const startup = new AbortController();
 
 try {
   const config = loadConfig(process.env);
-  const running = await start(config, migrations, logger);
-  handleSignals(running.stop, logger);
+  const starting = start(config, migrations, logger, startup.signal);
+  // Desde el principio: como proceso 1 del contenedor, sin esto se ignorarían.
+  handleSignals(async () => {
+    startup.abort();
+    const running = await starting.catch(() => undefined);
+    await running?.stop();
+  }, logger);
+  await starting;
 } catch (error) {
-  // Los errores de configuración ya se explican solos; el resto lleva su traza.
-  if (error instanceof ConfigError) logger.error(error.message);
-  else logger.error("No se pudo arrancar", error);
-  process.exitCode = 1;
+  if (startup.signal.aborted && error === startup.signal.reason) {
+    logger.info("Arranque cancelado");
+  } else {
+    // Los errores de configuración ya se explican solos; el resto lleva su traza.
+    if (error instanceof ConfigError) logger.error(error.message);
+    else logger.error("No se pudo arrancar", error);
+    process.exitCode = 1;
+  }
 }

@@ -13,11 +13,15 @@ export interface Running {
   stop: () => Promise<void>;
 }
 
-/** Espera a MariaDB, migra y solo entonces atiende peticiones. */
+/**
+ * Espera a MariaDB, migra y solo entonces atiende peticiones. Si se cancela con
+ * `signal`, libera lo abierto y se rechaza con el motivo de la señal.
+ */
 export async function start(
   config: Config,
   migrations: Migrations,
   logger: Logger,
+  signal?: AbortSignal,
 ): Promise<Running> {
   const db = createDatabase(config.db);
   try {
@@ -26,8 +30,10 @@ export async function start(
       port: config.db.port,
       ping: () => pingDatabase(db),
       logger,
+      signal,
     });
-    await migrateToLatest(db, migrations, logger);
+    await migrateToLatest(db, migrations, logger, signal);
+    signal?.throwIfAborted();
 
     const app = createApp({
       version: VERSION,

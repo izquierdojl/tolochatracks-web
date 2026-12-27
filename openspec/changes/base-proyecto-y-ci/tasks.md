@@ -69,6 +69,11 @@ Cada test lleva en su nombre el del escenario que cubre.
 - [x] 8.5 Abrir el PR de `dev` a `main` con la versión `0.1.0`; comprobar que los cinco trabajos terminan bien.
 - [x] 8.6 Tras la revisión y la fusión del PR por una persona, comprobar las imágenes `0.1.0` y `latest`, la etiqueta y la release, y que la imagen se puede descargar sin iniciar sesión.
 
+## 9. Correcciones de la verificación
+
+- [x] 9.1 Atender las señales de parada desde el inicio del arranque y no encadenar migraciones tras recibirlas; comprobar con tests los escenarios «Parada durante el arranque» y «Parada durante una migración», y el primero también en la prueba de humo.
+- [x] 9.2 Devolver en español los detalles de los datos no válidos; comprobar con tests los mensajes habituales y el escenario «Datos no válidos».
+
 ## Workflow follow-up
 
 - Leer el informe de `/os-verify` antes de archivar.

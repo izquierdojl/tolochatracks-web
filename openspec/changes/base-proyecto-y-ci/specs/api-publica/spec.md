@@ -46,7 +46,7 @@ La API SHALL devolver todos los errores con un código estable, un mensaje en es
 #### Scenario: Datos no válidos
 
 - **WHEN** una petición no cumple el formato esperado
-- **THEN** la API devuelve 400 con el código `VALIDATION_ERROR` y los campos afectados
+- **THEN** la API devuelve 400 con el código `VALIDATION_ERROR` y, para cada campo afectado, una explicación en español
 
 #### Scenario: JSON mal formado
 

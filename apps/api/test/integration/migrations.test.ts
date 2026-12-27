@@ -117,6 +117,32 @@ describe("Migraciones al arrancar", () => {
     await expect(start(temp.config, broken, logger)).rejects.toThrow("«0003_rota»");
     expect(lines.join("\n")).not.toContain("escuchando");
   });
+
+  it("Parada durante una migración: termina la que está en curso y no empieza otra", async () => {
+    const abort = new AbortController();
+    const [first, second] = Object.keys(testMigrations) as [string, string];
+    const { wrapped, runs } = counting({
+      ...testMigrations,
+      [first]: {
+        ...testMigrations[first]!,
+        up: async (database) => {
+          abort.abort();
+          await testMigrations[first]!.up(database);
+        },
+      },
+    });
+    const { logger, lines } = memoryLogger();
+
+    await expect(start(temp.config, wrapped, logger, abort.signal)).rejects.toMatchObject({
+      name: "AbortError",
+    });
+
+    expect(runs).toEqual([first]);
+    expect(await applied()).toEqual([first]);
+    expect(lines.join("\n")).not.toContain("escuchando");
+    await boot(testMigrations);
+    expect(await applied()).toEqual([first, second]);
+  });
 });
 
 describe("Migraciones reversibles", () => {

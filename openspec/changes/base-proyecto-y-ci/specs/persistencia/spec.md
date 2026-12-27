@@ -30,6 +30,11 @@ La aplicación SHALL aplicar en orden las migraciones pendientes antes de atende
 - **WHEN** una migración falla
 - **THEN** la aplicación termina con error, indica qué migración falló y no atiende peticiones
 
+#### Scenario: Parada durante una migración
+
+- **WHEN** se solicita la parada mientras se aplica una migración y quedan otras pendientes
+- **THEN** termina la que está en curso, no empieza la siguiente y el próximo arranque continúa por ella
+
 ### Requirement: Migraciones reversibles
 
 Toda migración SHALL incluir su reversión, y el sistema SHALL permitir revertir la última aplicada mediante un comando que exige confirmación explícita.
