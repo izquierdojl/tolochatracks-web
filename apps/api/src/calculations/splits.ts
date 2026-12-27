@@ -25,6 +25,12 @@ export interface Split {
 }
 
 const CUT_EPSILON_METERS = 0.1;
+const MIN_PARTIAL_METERS = 20;
+/** Microsegundos. */
+const MIN_PARTIAL_TIME = 10_000_000;
+/** Más no caben en una respuesta razonable, sea cual sea el archivo. */
+export const MAX_SPLITS = 5000;
+export const MAX_MINUTES = 5000;
 
 interface Section {
   number: number;
@@ -38,11 +44,40 @@ interface Section {
 /** `clamp(0, 1)` de Dart, que lleva a 1 el resultado de dividir 0 entre 0. */
 const unit = (value: number) => (value < 0 ? 0 : value <= 1 ? value : 1);
 
+const tooShort = (total: Step, mode: SplitMode) =>
+  mode === "distancia" ? total.distance < MIN_PARTIAL_METERS : total.time < MIN_PARTIAL_TIME;
+
+/** Cuántos parciales saldrían, sin generarlos. */
+export function countSplits(steps: Step[], { mode, step }: SplitConfig): number {
+  if (steps.length < 2) return 0;
+  const total = steps[steps.length - 1]!;
+  if (tooShort(total, mode)) return 0;
+  if (mode === "distancia") {
+    const complete = Math.floor((total.distance + CUT_EPSILON_METERS) / step);
+    return complete + (total.distance - complete * step > MIN_PARTIAL_METERS ? 1 : 0);
+  }
+  const complete = Math.floor(millis(total.time) / (step * 1000));
+  return complete + (total.time - complete * step * 1_000_000 >= MIN_PARTIAL_TIME ? 1 : 0);
+}
+
+/** Si el paso excede el límite, y el menor del mismo modo que cabe. */
+export function splitLimit(steps: Step[], config: SplitConfig) {
+  const fits = (step: number) => countSplits(steps, { ...config, step }) <= MAX_SPLITS;
+  if (fits(config.step)) return { omitted: false, suggestedStep: null };
+  const options = config.mode === "distancia" ? DISTANCE_STEPS : TIME_STEPS;
+  const suggestedStep = options.find((step) => step > config.step && fits(step)) ?? null;
+  return { omitted: true, suggestedStep };
+}
+
+/** Si la actividad abarca demasiados minutos para darlos uno a uno. */
+export const tooManyMinutes = (steps: Step[]) =>
+  (steps[steps.length - 1]?.time ?? 0) > MAX_MINUTES * 60_000_000;
+
 export function splits(steps: Step[], config: SplitConfig): Split[] {
   if (steps.length < 2) return [];
   const total = steps[steps.length - 1]!;
   const byDistance = config.mode === "distancia";
-  if (byDistance ? total.distance < 20 : total.time < 10_000_000) return [];
+  if (tooShort(total, config.mode)) return [];
 
   const sections = byDistance
     ? byDistanceSections(steps, config.step)
@@ -114,7 +149,7 @@ function byDistanceSections(steps: Step[], size: number): Section[] {
     }
   }
   const last = steps[steps.length - 1]!;
-  if (last.distance - fromDistance > 20) {
+  if (last.distance - fromDistance > MIN_PARTIAL_METERS) {
     sections.push({
       number,
       fromDistance,
@@ -155,7 +190,7 @@ function byTimeSections(steps: Step[], size: number): Section[] {
     }
   }
   const last = steps[steps.length - 1]!;
-  if (last.time - fromTime >= 10_000_000) {
+  if (last.time - fromTime >= MIN_PARTIAL_TIME) {
     sections.push({
       number,
       fromDistance,

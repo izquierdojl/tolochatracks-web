@@ -17,7 +17,8 @@ export type Access = "public" | "session" | "account" | "admin";
 export interface ResponseSpec {
   description: string;
   schema?: z.ZodType;
-  contentType?: string;
+  /** Varios, si la respuesta es un archivo que puede ser de más de un tipo. */
+  contentType?: string | string[];
 }
 
 interface Input {

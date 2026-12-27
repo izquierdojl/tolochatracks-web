@@ -14,8 +14,9 @@ Seguimiento de lo que queda por hacer y de las decisiones que lo condicionan. Ac
 | 1 | `base-proyecto-y-ci` | Estructura, API y web mínimas, MariaDB, Docker y CI | Archivado el 27/12/2026 |
 | 2 | `cuentas-y-acceso` | Cuentas, sesiones y preferencias | Archivado el 27/12/2026 |
 | 3 | `importacion-y-calculos` | Importar JSON y GPX, y calcular las cifras | Archivado el 27/12/2026 |
-| 4 | `historial-y-detalle` | Consultar, editar y descargar rutas | **Siguiente** |
-| 5 | `panel-estadisticas` | Evolución, reparto y récords | Pendiente |
+| 4 | `historial-y-detalle` | Consultar y descargar rutas | Archivado el 27/12/2026 |
+| 5 | `edicion-y-papelera` | Editar, etiquetar, borrar y restaurar rutas | Pendiente |
+| 6 | `panel-estadisticas` | Evolución, reparto y récords | Pendiente |
 
 ### 2. `cuentas-y-acceso`
 
@@ -40,15 +41,29 @@ Archivado el 27/12/2026. Las specs vigentes describen lo construido.
 
 ### 4. `historial-y-detalle`
 
-- [ ] Historial en lista y calendario, con filtros y totales.
-- [ ] Detalle con mapa, cifras, gráficas y parciales, como mínimo lo que muestra la app.
+Archivado el 27/12/2026. Las specs vigentes describen lo construido.
+
+- [x] Historial en lista y calendario mensual, con filtros por actividad y fechas, y totales.
+- [x] Detalle con mapa, cifras, gráficas y parciales, como mínimo lo que muestra la app. Al recorrer una gráfica se señala su punto en el mapa.
+- [x] Descargar GPX, JSON y el archivo original.
+- [x] Límite de 5.000 parciales y de minutos en la distancia por minuto (mejora técnica 7).
+
+### 5. `edicion-y-papelera`
+
 - [ ] Editar actividad, nombre, notas y etiquetas.
-- [ ] Descargar GPX, JSON y el archivo original.
+- [ ] Buscar por texto y filtrar por etiqueta.
 - [ ] Papelera de 30 días con restauración.
 
-### 5. `panel-estadisticas`
+Además, debe resolver:
+
+- **Actividad corregida al reemplazar:** hoy el reemplazo toma la actividad del archivo y perdería la que la persona haya corregido.
+- **Restaurar desde la importación:** qué ocurre al importar una ruta que está en la papelera.
+- **Original compartido con la papelera:** un archivo con varias rutas no se puede borrar mientras lo use alguna, también si está en la papelera.
+
+### 6. `panel-estadisticas`
 
 - [ ] Evolución por semana, mes y año.
+- [ ] Vista anual del calendario.
 - [ ] Reparto por actividad y filtro por etiqueta.
 - [ ] Récords, como la ruta más larga o la de mayor desnivel.
 
@@ -64,7 +79,7 @@ Proceden de la verificación de `base-proyecto-y-ci`. Ninguna es crítica.
 | 4 | [ ] Con varias fusiones muy seguidas en `main`, una publicación intermedia puede cancelarse | Sin fecha |
 | 5 | [ ] La web no avisa de una caída del servicio hasta la siguiente consulta | Sin fecha |
 | 6 | [ ] Faltan tests que validen el documento OpenAPI contra su esquema y abran la página de la API en un navegador | Sin fecha |
-| 7 | [ ] Las cifras de una ruta no limitan los parciales: un archivo de 1 KB con puntos separados 89 días da 2,4 millones de parciales a 100 m (416 MB de respuesta) | Decidir antes del primer uso real |
+| 7 | [x] Las cifras de una ruta no limitan los parciales: un archivo de 1 KB con puntos separados 89 días da 2,4 millones de parciales a 100 m (416 MB de respuesta) | Resuelta en `historial-y-detalle`: como máximo 5.000 parciales y 5.000 minutos |
 | 8 | [ ] Un GPX con miles de tracks tarda decenas de segundos y mantiene abierta la transacción de su cuenta | Sin fecha |
 
 ## Mantenimiento
@@ -81,6 +96,8 @@ Proceden de la verificación de `base-proyecto-y-ci`. Ninguna es crítica.
 | 27/12/2026 | Los mensajes de validación son propios y en español; la traducción de Zod queda como respaldo. |
 | 27/12/2026 | Ante una parada, la migración en curso termina y no empieza la siguiente. Una de más de 10 segundos puede quedar cortada, porque Docker fuerza el cierre. |
 | 27/12/2026 | El límite de la importación es de 100 archivos por subida, en lugar de los 50 previstos. Siguen siendo 25 MB por archivo. |
+| 27/12/2026 | Al entrar sin destino se va al historial, no a la portada. |
+| 27/12/2026 | El cambio 4 se divide en dos: `historial-y-detalle`, de consulta, y `edicion-y-papelera`, para editar, etiquetar y borrar. |
 
 ## Fuera de la primera versión
 

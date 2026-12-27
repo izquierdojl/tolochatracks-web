@@ -229,10 +229,11 @@ async function main() {
     body: JSON.stringify({ actual: temporary, nueva: passwords.chosen }),
   });
   assert.equal(changed.status, 204);
+  const original = fictitiousRoute();
   const imported = await send(first.url, passwords.chosen, "/importaciones", {
     method: "POST",
     headers: { "Content-Type": "application/octet-stream" },
-    body: fictitiousRoute(),
+    body: original,
   });
   assert.equal(imported.status, 200);
   const [result] = ((await imported.json()) as { resultados: { estado: string; ruta: { id: number } }[] })
@@ -246,6 +247,17 @@ async function main() {
   const figures = await statistics(first.url);
   const files = storedFiles(first.env);
   assert.ok(files.split("\n").length > 2, "El original debía ocupar varias partes");
+
+  step("Listar la ruta y descargar su original");
+  const listed = await send(first.url, passwords.chosen, "/rutas");
+  assert.equal(listed.status, 200);
+  const history = (await listed.json()) as { rutas: { id: number }[]; totales: { rutas: number } };
+  assert.deepEqual(history.rutas.map((route) => route.id), [result.ruta.id]);
+  assert.equal(history.totales.rutas, 1);
+  const download = await send(first.url, passwords.chosen, `/rutas/${result.ruta.id}/original`);
+  assert.equal(download.status, 200);
+  assert.match(download.headers.get("Content-Disposition") ?? "", /^attachment; filename="[^"]+_original\.gpx"/);
+  assert.ok(Buffer.from(await download.arrayBuffer()).equals(original), "El original descargado no es el subido");
 
   step("Copia y restauración");
   must("sh", ["-euc", documented("copia")], first.env);

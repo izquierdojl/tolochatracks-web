@@ -35,6 +35,9 @@
   --color-line-strong: var(--line-strong);
   --color-brand: var(--brand);
   --color-on-brand: var(--on-brand);
+  --color-route: var(--route);
+  --color-route-start: var(--route-start);
+  --color-route-end: var(--route-end);
 }
 
 :root[data-theme="light"] {
@@ -48,6 +51,11 @@
   --line-strong: #c4d4c9;
   --brand: #80561f;
   --on-brand: #ffffff;
+
+  --route: #2c4f38;
+  --route-start: #2f6b1f;
+  --route-end: #8f4310;
+  --route-edge: #ffffff;
 
   --art-sky-a: #eaf2ec;
   --art-sky-b: #d5e2d8;
@@ -69,6 +77,11 @@
   --line-strong: #203a28;
   --brand: #d3a568;
   --on-brand: #08100b;
+
+  --route: #b4c47e;
+  --route-start: #8fd18f;
+  --route-end: #e2a868;
+  --route-edge: #08100b;
 
   --art-sky-a: var(--color-pine-900);
   --art-sky-b: var(--color-pine-950);

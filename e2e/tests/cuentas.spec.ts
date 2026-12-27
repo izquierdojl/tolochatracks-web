@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import {
   createPerson,
   fillLogin,
@@ -7,6 +7,7 @@ import {
   testAdmin,
   uniqueEmail,
 } from "./accounts.ts";
+import { expect, test } from "./fixtures.ts";
 
 const heading = (page: Page, name: string) => page.getByRole("heading", { level: 1, name });
 const nav = (page: Page) => page.getByRole("navigation", { name: "Principal" });
@@ -30,23 +31,34 @@ test.describe("Páginas privadas", () => {
     await expect(heading(page, "Mi cuenta")).toBeVisible();
   });
 
-  test("Destino externo: tras entrar se va a la portada", async ({ page, baseURL }) => {
+  test("Entrar sin destino: desde la portada se va al historial", async ({ page, baseURL }) => {
+    const person = await createPerson(baseURL!);
+
+    await page.goto("/");
+    await page.getByRole("banner").getByRole("link", { name: "Entrar" }).click();
+    await fillLogin(page, person.email, person.password);
+
+    await expect(heading(page, "Rutas")).toBeVisible();
+    await expect(page).toHaveURL(`${baseURL}/rutas`);
+  });
+
+  test("Destino externo: tras entrar se va al historial", async ({ page, baseURL }) => {
     const person = await createPerson(baseURL!);
 
     await page.goto("/acceso?volver=https%3A%2F%2Fotro.example%2Fruta");
     await fillLogin(page, person.email, person.password);
 
-    await expect(heading(page, "Archiva y analiza tus rutas")).toBeVisible();
-    expect(new URL(page.url()).origin).toBe(baseURL);
+    await expect(heading(page, "Rutas")).toBeVisible();
+    await expect(page).toHaveURL(`${baseURL}/rutas`);
   });
 
-  test("Sesión ya iniciada: la pantalla de acceso lleva a la portada", async ({ page, baseURL }) => {
+  test("Sesión ya iniciada: la pantalla de acceso lleva al historial", async ({ page, baseURL }) => {
     await signIn(page, await createPerson(baseURL!));
 
     await page.goto("/acceso");
 
-    await expect(heading(page, "Archiva y analiza tus rutas")).toBeVisible();
-    await expect(page).toHaveURL(`${baseURL}/`);
+    await expect(heading(page, "Rutas")).toBeVisible();
+    await expect(page).toHaveURL(`${baseURL}/rutas`);
   });
 
   test("sin sesión se ven la portada, «Acerca de», el acceso y la página inexistente", async ({

@@ -79,6 +79,8 @@ export interface RoutesTable {
   puntos_validos: number;
   calculo_version: number;
   importada_en: Date;
+  /** Lista JSON de `tracks/thumbnail.ts`. */
+  miniatura: string | null;
 }
 
 export interface Schema {

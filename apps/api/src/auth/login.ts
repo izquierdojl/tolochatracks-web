@@ -2,6 +2,7 @@ import { verifyAbsentPassword, verifyPassword } from "../accounts/password.ts";
 import { findByEmail, findById } from "../accounts/repository.ts";
 import type { Account } from "../accounts/model.ts";
 import type { Database } from "../db/database.ts";
+import { retryDeadlock } from "../db/deadlock.ts";
 import { AppError } from "../errors.ts";
 import {
   addressKey,
@@ -62,13 +63,19 @@ export async function login(
     );
   }
 
-  await deleteExpiredSessions(db, at);
+  try {
+    await deleteExpiredSessions(db, at);
+  } catch {
+    // Es solo limpieza, y una sesión caducada nunca vale: se repite en el próximo acceso.
+  }
   const { id, passwordHash } = account;
-  return db.transaction().execute(async (trx) => {
-    // Con la fila bloqueada: la cuenta pudo cambiar mientras se comprobaba.
-    const current = await findById(trx, id, true);
-    if (!current?.active || current.passwordHash !== passwordHash) throw invalidCredentials();
-    await trx.updateTable("cuentas").set({ ultimo_acceso_en: at }).where("id", "=", id).execute();
-    return { account: current, sessionId: await createSession(trx, id, input.keep, at) };
-  });
+  return retryDeadlock(() =>
+    db.transaction().execute(async (trx) => {
+      // Con la fila bloqueada: la cuenta pudo cambiar mientras se comprobaba.
+      const current = await findById(trx, id, true);
+      if (!current?.active || current.passwordHash !== passwordHash) throw invalidCredentials();
+      await trx.updateTable("cuentas").set({ ultimo_acceso_en: at }).where("id", "=", id).execute();
+      return { account: current, sessionId: await createSession(trx, id, input.keep, at) };
+    }),
+  );
 }

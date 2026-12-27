@@ -9,6 +9,7 @@ import { accountRoutes } from "./routes/account.ts";
 import { accountsRoutes } from "./routes/accounts.ts";
 import { registerRoutes, type RouteDefinition } from "./routes/define.ts";
 import { docsAssets, docsRoutes } from "./routes/docs.ts";
+import { downloadRoutes } from "./routes/downloads.ts";
 import { healthRoute } from "./routes/health.ts";
 import { importRoutes } from "./routes/imports.ts";
 import { sessionRoutes } from "./routes/session.ts";
@@ -51,7 +52,8 @@ export function createApp(options: AppOptions): Express {
     ...accountRoutes({ db, limiter }),
     ...accountsRoutes({ db, now }),
     ...importRoutes({ db, now }),
-    ...trackRoutes({ db }),
+    ...trackRoutes({ db, now }),
+    ...downloadRoutes({ db }),
     ...(options.extraRoutes ?? []),
   ];
 

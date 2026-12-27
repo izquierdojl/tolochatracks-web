@@ -7,7 +7,12 @@ export default defineConfig({
   testDir: "./tests",
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? "github" : "list",
-  use: { baseURL, locale: "es-ES" },
+  use: {
+    baseURL,
+    locale: "es-ES",
+    // Ningún test contacta con otros dominios, tampoco si escapa a la interceptación.
+    launchOptions: { args: ["--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"] },
+  },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
     command: "node server.ts",

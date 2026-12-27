@@ -118,6 +118,30 @@ La versión que añade la importación de rutas crea tres tablas (`archivos`, `a
 
 La base de datos crece con las rutas: guarda todos sus puntos y el archivo original, comprimidos. La copia de seguridad los incluye.
 
+### Historial y detalle
+
+La versión que añade la consulta de las rutas suma una columna a la tabla `rutas` para sus miniaturas, y no tiene variables nuevas. Haz antes una copia de seguridad.
+
+Las rutas importadas antes no tienen miniatura y muestran el icono de su actividad. Se crea al reemplazarlas con su archivo.
+
+## Mapas y privacidad
+
+El detalle de una ruta dibuja el recorrido sobre un mapa. El fondo lo sirve un proveedor externo: OpenStreetMap, que es el inicial, OpenTopoMap o CyclOSM. Es la única petición que la web hace a otros dominios; la lista, el calendario y las demás páginas no hacen ninguna.
+
+Al ver una ruta, el proveedor elegido recibe desde el navegador de cada persona:
+
+- su dirección IP y los datos habituales del navegador;
+- la zona y el nivel de detalle del mapa que se ve, que suelen coincidir con la zona de la ruta;
+- la dirección de tu instalación (solo el origen, por ejemplo `https://rutas.example.org`), pero no la de la ruta que se está viendo.
+
+No recibe el archivo de la ruta, sus puntos, su trazado ni la cuenta.
+
+Para evitarlo, cada persona puede elegir **«Sin mapas»** junto al mapa: el recorrido se dibuja sobre un fondo liso y no se pide nada a otros servidores. La elección se guarda en ese navegador, así que hay que repetirla en cada dispositivo, y la primera vez que se abre una ruta ya se habrá cargado OpenStreetMap. No hay un ajuste de la instalación que desactive los mapas para todos.
+
+No añadas en el proxy la cabecera `Referrer-Policy: no-referrer` (ni `same-origin`): el navegador dejaría de enviar la dirección de la instalación y [OpenStreetMap exige recibirla](https://operations.osmfoundation.org/policies/tiles/), por lo que rechazaría las imágenes. El recorrido se seguiría viendo, con un aviso de que no se ha podido cargar el fondo. Si tu proxy fija esa cabecera, usa `strict-origin-when-cross-origin`, que es el comportamiento habitual de los navegadores.
+
+Los proveedores ofrecen sus mapas sin garantía de disponibilidad y con sus propias condiciones de uso.
+
 ## Copia de seguridad
 
 Guarda la base de datos completa en `copia.sql`. Protege ese archivo: contiene todos los datos.
@@ -159,6 +183,8 @@ docker compose up -d --wait
 
 4. Levanta los servicios con `docker compose up -d --wait`.
 
-**Para volver a la versión anterior a la importación de rutas** hay que ejecutar el comando de reversión tres veces, una por cada tabla. **Se borran todas las rutas importadas**, con sus puntos y archivos originales; las cuentas se conservan.
+**Para volver a la versión anterior al historial** hay que ejecutar el comando de reversión una vez. Solo se pierden las miniaturas.
 
-**Para volver a la 0.1.0** hay que ejecutarlo cinco veces: las tres anteriores y las dos de las cuentas. **Se borran además todas las cuentas y sesiones**. En los dos casos, haz antes la copia de seguridad.
+**Para volver a la versión anterior a la importación de rutas** hay que ejecutarlo cuatro veces: la anterior y una por cada una de las tres tablas. **Se borran todas las rutas importadas**, con sus puntos y archivos originales; las cuentas se conservan.
+
+**Para volver a la 0.1.0** hay que ejecutarlo seis veces: las cuatro anteriores y las dos de las cuentas. **Se borran además todas las cuentas y sesiones**. En los dos casos, haz antes la copia de seguridad.
