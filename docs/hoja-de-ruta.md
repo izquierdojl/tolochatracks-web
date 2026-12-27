@@ -13,8 +13,8 @@ Seguimiento de lo que queda por hacer y de las decisiones que lo condicionan. Ac
 |---|---|---|---|
 | 1 | `base-proyecto-y-ci` | Estructura, API y web mínimas, MariaDB, Docker y CI | Archivado el 27/12/2026 |
 | 2 | `cuentas-y-acceso` | Cuentas, sesiones y preferencias | Archivado el 27/12/2026 |
-| 3 | `importacion-y-calculos` | Importar JSON y GPX, y calcular las cifras | **Siguiente** |
-| 4 | `historial-y-detalle` | Consultar, editar y descargar rutas | Pendiente |
+| 3 | `importacion-y-calculos` | Importar JSON y GPX, y calcular las cifras | Archivado el 27/12/2026 |
+| 4 | `historial-y-detalle` | Consultar, editar y descargar rutas | **Siguiente** |
 | 5 | `panel-estadisticas` | Evolución, reparto y récords | Pendiente |
 
 ### 2. `cuentas-y-acceso`
@@ -30,11 +30,13 @@ Archivado el 27/12/2026. Las specs vigentes describen lo construido.
 
 ### 3. `importacion-y-calculos`
 
-- [ ] Importar JSON de TolochaTracks y GPX: hasta 25 MB por archivo y 100 archivos por subida.
-- [ ] Rechazar o avisar de lo no válido: GPX sin fechas, rutas sin finalizar y formatos posteriores al 3.
-- [ ] Detectar rutas repetidas, con opción de reemplazar. El JSON tiene prioridad sobre el GPX.
-- [ ] Guardar todos los puntos y el archivo original comprimido.
-- [ ] Portar los cálculos de la app y compararlos con rutas ficticias calculadas por el código Dart. **Es el mayor riesgo del proyecto.**
+Archivado el 27/12/2026. Las specs vigentes describen lo construido.
+
+- [x] Importar JSON de TolochaTracks y GPX: hasta 25 MB por archivo y 100 archivos por subida.
+- [x] Rechazar o avisar de lo no válido: GPX sin fechas, rutas sin finalizar y formatos posteriores al 3.
+- [x] Detectar rutas repetidas, con opción de reemplazar. El JSON tiene prioridad sobre el GPX.
+- [x] Guardar todos los puntos y el archivo original comprimido.
+- [x] Portar los cálculos de la app y compararlos con rutas ficticias calculadas por el código Dart. **Es el mayor riesgo del proyecto.**
 
 ### 4. `historial-y-detalle`
 
@@ -62,6 +64,8 @@ Proceden de la verificación de `base-proyecto-y-ci`. Ninguna es crítica.
 | 4 | [ ] Con varias fusiones muy seguidas en `main`, una publicación intermedia puede cancelarse | Sin fecha |
 | 5 | [ ] La web no avisa de una caída del servicio hasta la siguiente consulta | Sin fecha |
 | 6 | [ ] Faltan tests que validen el documento OpenAPI contra su esquema y abran la página de la API en un navegador | Sin fecha |
+| 7 | [ ] Las cifras de una ruta no limitan los parciales: un archivo de 1 KB con puntos separados 89 días da 2,4 millones de parciales a 100 m (416 MB de respuesta) | Decidir antes del primer uso real |
+| 8 | [ ] Un GPX con miles de tracks tarda decenas de segundos y mantiene abierta la transacción de su cuenta | Sin fecha |
 
 ## Mantenimiento
 
