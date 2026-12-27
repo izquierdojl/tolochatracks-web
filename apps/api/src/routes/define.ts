@@ -1,6 +1,7 @@
 import type { Request, Response, Router } from "express";
 import { z } from "zod";
 import { AppError, type ErrorDetail } from "../errors.ts";
+import { spanishMessages } from "../validation-messages.ts";
 
 export type Method = "get" | "post" | "put" | "patch" | "delete";
 
@@ -27,7 +28,7 @@ export interface RouteDefinition {
 }
 
 function parse(schema: z.ZodType, value: unknown, origin: string): unknown {
-  const result = schema.safeParse(value);
+  const result = schema.safeParse(value, { error: spanishMessages });
   if (result.success) return result.data;
 
   const details: ErrorDetail[] = result.error.issues.map((issue) => ({

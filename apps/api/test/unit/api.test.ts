@@ -35,6 +35,11 @@ describe("Formato de error único", () => {
       "age",
       "name",
     ]);
+    expect(res.body.error.details).toContainEqual({ field: "age", message: "Es obligatorio" });
+    expect(res.body.error.details).toContainEqual({
+      field: "name",
+      message: "No puede estar vacío",
+    });
   });
 
   it("JSON mal formado: 400 INVALID_JSON", async () => {
