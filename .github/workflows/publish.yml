@@ -1,0 +1,74 @@
+# Cada fusión en main publica la imagen, la etiqueta y la release.
+name: publish
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  packages: write
+
+# De una en una y sin interrumpir la que está en marcha.
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - id: plan
+        run: node scripts/release-plan.ts
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: >-
+          docker build -t tolochatracks:release
+          --label org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          --label org.opencontainers.image.revision=${{ github.sha }}
+          --label org.opencontainers.image.version=${{ steps.plan.outputs.version }}
+          .
+      - run: npm run smoke
+        env:
+          SMOKE_IMAGE: tolochatracks:release
+      - uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: tolochatracks:release
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Publicar la imagen
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          for tag in "$VERSION" latest; do
+            docker tag tolochatracks:release "$IMAGE:$tag"
+            docker push "$IMAGE:$tag"
+          done
+      - name: Crear la etiqueta
+        if: steps.plan.outputs.create_tag == 'true'
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          git tag "v$VERSION" "$GITHUB_SHA"
+          git push origin "v$VERSION"
+      - name: Crear la release
+        if: steps.plan.outputs.create_release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: gh release create "v$VERSION" --verify-tag --title "TolochaTracks-web v$VERSION" --generate-notes

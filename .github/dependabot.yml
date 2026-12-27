@@ -1,0 +1,65 @@
+# Revisión semanal. Sin fusión automática. Los PR van a la rama predeterminada (dev).
+# MariaDB no se mueve de su línea LTS, ni Node de su versión mayor, sin decidirlo.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Madrid
+    groups:
+      menores-y-parches:
+        update-types:
+          - minor
+          - patch
+    ignore:
+      - dependency-name: "@types/node"
+        update-types:
+          - version-update:semver-major
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Madrid
+    groups:
+      menores-y-parches:
+        update-types:
+          - minor
+          - patch
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Madrid
+    groups:
+      menores-y-parches:
+        update-types:
+          - minor
+          - patch
+    ignore:
+      - dependency-name: node
+        update-types:
+          - version-update:semver-major
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Madrid
+    groups:
+      menores-y-parches:
+        update-types:
+          - minor
+          - patch
+    ignore:
+      - dependency-name: mariadb
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
