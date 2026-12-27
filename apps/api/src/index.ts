@@ -4,7 +4,9 @@ import { createLogger } from "./logger.ts";
 import { handleSignals } from "./shutdown.ts";
 import { start } from "./start.ts";
 
-const logger = createLogger({ secrets: [process.env.DB_PASSWORD ?? ""] });
+const logger = createLogger({
+  secrets: [process.env.DB_PASSWORD ?? "", process.env.ADMIN_PASSWORD ?? ""],
+});
 const startup = new AbortController();
 
 try {

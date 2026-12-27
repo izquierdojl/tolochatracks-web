@@ -37,6 +37,10 @@ describe("Comprobación completa antes de publicar", () => {
     expect(publishes(allSteps)).toBe(false);
     expect(runs(full.jobs.integracion!.steps)).toContain("npm run test:integration");
     expect(runs(full.jobs.navegador!.steps)).toContain("npm run test:e2e");
+    // La base de datos tiene que estar levantada antes de los tests de navegador.
+    const browser = runs(full.jobs.navegador!.steps);
+    expect(browser.indexOf("npm run test:db:up")).toBeGreaterThan(-1);
+    expect(browser.indexOf("npm run test:db:up")).toBeLessThan(browser.indexOf("npm run test:e2e"));
     expect(runs(full.jobs.imagen!.steps)).toContain("npm run smoke");
     expect(runs(full.jobs.version!.steps)).toContain("npm run version:check");
   });

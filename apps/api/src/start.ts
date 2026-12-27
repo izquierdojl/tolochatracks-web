@@ -1,4 +1,5 @@
 import type { Server } from "node:http";
+import { createFirstAdmin } from "./accounts/first-admin.ts";
 import { createApp } from "./app.ts";
 import type { Config } from "./config.ts";
 import { createDatabase, pingDatabase } from "./db/database.ts";
@@ -14,7 +15,8 @@ export interface Running {
 }
 
 /**
- * Espera a MariaDB, migra y solo entonces atiende peticiones. Si se cancela con
+ * Espera a MariaDB, migra, crea el primer administrador si no hay cuentas y solo
+ * entonces atiende peticiones. Si se cancela con
  * `signal`, libera lo abierto y se rechaza con el motivo de la señal.
  */
 export async function start(
@@ -34,9 +36,14 @@ export async function start(
     });
     await migrateToLatest(db, migrations, logger, signal);
     signal?.throwIfAborted();
+    await createFirstAdmin(db, config.admin, logger);
+    signal?.throwIfAborted();
 
     const app = createApp({
       version: VERSION,
+      db,
+      trustedProxies: config.trustedProxies,
+      allowInsecureHttp: config.allowInsecureHttp,
       checkDatabase: () => pingDatabase(db),
       logger,
       staticDir: config.staticDir,

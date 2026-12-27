@@ -39,6 +39,7 @@ export function healthRoute(options: {
     method: "get",
     path: "/health",
     summary: "Estado del servicio",
+    access: "public",
     responses: {
       200: { description: "Servicio disponible", schema: healthSchema },
       503: { description: "Base de datos no disponible", schema: healthSchema },

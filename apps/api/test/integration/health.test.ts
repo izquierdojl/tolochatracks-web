@@ -1,6 +1,7 @@
 import { connect, createServer, type Server, type Socket } from "node:net";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { migrations } from "../../src/db/migrations/index.ts";
 import { type Running, start } from "../../src/start.ts";
 import { memoryLogger } from "../helpers.ts";
 import { server, type TemporaryDatabase, temporaryDatabase } from "./helpers.ts";
@@ -36,7 +37,7 @@ beforeAll(async () => {
   temp = await temporaryDatabase();
   running = await start(
     { ...temp.config, db: { ...temp.config.db, host: "127.0.0.1", port } },
-    {},
+    migrations,
     memoryLogger().logger,
   );
 });

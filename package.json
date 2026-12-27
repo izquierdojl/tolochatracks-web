@@ -27,6 +27,7 @@
     "test:db:down": "docker compose -f docker-compose.test.yml down -v",
     "verify": "npm run typecheck && npm run lint && npm test",
     "migrate:revert": "node apps/api/src/revert.ts",
+    "reset-admin": "node --env-file-if-exists=.env apps/api/src/reset-admin.ts",
     "smoke": "node scripts/smoke.ts",
     "version:set": "node scripts/version.ts set",
     "version:check": "node scripts/version.ts check",

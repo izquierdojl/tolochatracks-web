@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { errorSchema } from "./errors.ts";
-import type { RouteDefinition } from "./routes/define.ts";
+import { COOKIE_NAME } from "./auth/cookie.ts";
+import type { Access, RouteDefinition } from "./routes/define.ts";
 
 type JsonObject = Record<string, unknown>;
 
@@ -16,11 +17,13 @@ export function openApiPath(path: string): string {
 }
 
 function parameters(route: RouteDefinition): JsonObject[] {
+  const declared = route.params ? jsonSchema(route.params, "input") : {};
+  const properties = (declared.properties ?? {}) as Record<string, JsonObject>;
   const inPath = [...route.path.matchAll(/:([A-Za-z0-9_]+)/g)].map((match) => ({
-    name: match[1],
+    name: match[1]!,
     in: "path",
     required: true,
-    schema: { type: "string" },
+    schema: properties[match[1]!] ?? { type: "string" },
   }));
   if (!route.query) return inPath;
 
@@ -39,15 +42,26 @@ function parameters(route: RouteDefinition): JsonObject[] {
   ];
 }
 
+const REQUIREMENTS: Record<Exclude<Access, "public">, string> = {
+  session: "Requiere sesión, aunque esté pendiente cambiar la contraseña.",
+  account: "Requiere sesión, sin un cambio de contraseña pendiente.",
+  admin: "Requiere sesión de administrador, sin un cambio de contraseña pendiente.",
+};
+
 function operation(route: RouteDefinition): JsonObject {
   const responses: JsonObject = {};
   for (const [status, spec] of Object.entries(route.responses)) {
     const contentType = spec.contentType ?? "application/json";
     responses[status] = {
       description: spec.description,
-      content: {
-        [contentType]: { schema: spec.schema ? jsonSchema(spec.schema, "output") : {} },
-      },
+      // Un 204 no lleva cuerpo.
+      ...(status === "204"
+        ? {}
+        : {
+            content: {
+              [contentType]: { schema: spec.schema ? jsonSchema(spec.schema, "output") : {} },
+            },
+          }),
     };
   }
   responses.default = {
@@ -58,6 +72,9 @@ function operation(route: RouteDefinition): JsonObject {
   const params = parameters(route);
   return {
     summary: route.summary,
+    ...(route.access === "public"
+      ? {}
+      : { description: REQUIREMENTS[route.access], security: [{ sesion: [] }] }),
     ...(params.length ? { parameters: params } : {}),
     ...(route.body
       ? {
@@ -81,6 +98,9 @@ export function buildOpenApi(version: string, routes: RouteDefinition[]): JsonOb
     openapi: "3.1.0",
     info: { title: "API de TolochaTracks", version },
     paths,
-    components: { schemas: { Error: jsonSchema(errorSchema, "output") } },
+    components: {
+      schemas: { Error: jsonSchema(errorSchema, "output") },
+      securitySchemes: { sesion: { type: "apiKey", in: "cookie", name: COOKIE_NAME } },
+    },
   };
 }

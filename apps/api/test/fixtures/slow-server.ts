@@ -9,6 +9,7 @@ const app = testApp({
     {
       method: "get",
       path: "/slow",
+      access: "public",
       summary: "Lenta",
       responses: {},
       handler: async (_input, _req, res) => {

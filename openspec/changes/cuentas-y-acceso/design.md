@@ -142,7 +142,7 @@ Un contador con dos tipos de clave: correo e IP (5 fallos) e IP (30 fallos), con
 
 ### 8. Cifrado, proxy y origen
 
-- `TRUSTED_PROXIES`: lista separada por comas de IP, rangos CIDR o los nombres `loopback`, `linklocal` y `uniquelocal`. Se pasa a `trust proxy` de Express. Vacía por defecto. No se admiten `true`, números ni rangos `/0`.
+- `TRUSTED_PROXIES`: lista separada por comas de IP, rangos CIDR o los nombres `loopback`, `linklocal` y `uniquelocal`. Se pasa a `trust proxy` de Express. Vacía por defecto. No se admiten `true`, números ni rangos más amplios que `/8` en IPv4 o `/7` en IPv6, los de las redes privadas mayores. Express compara las IPv4 con los rangos IPv6 como `::ffff:a.b.c.d`; por eso, a un rango IPv6 que las incluya se le exige el equivalente a `/8` (`/104`).
 - `ALLOW_INSECURE_HTTP`: `true` o `false`; por defecto, `false`.
 
 Una petición se acepta si `req.secure`, si el equipo de `Host` es `localhost`, `127.0.0.1` o `[::1]`, o si se permite HTTP. Se mira `Host` y no la IP porque en Docker la IP puede ser la de la pasarela. Quien falsee `Host` solo se perjudica a sí mismo: esta comprobación protege a la persona de enviar su contraseña sin cifrar, no autoriza a nadie.

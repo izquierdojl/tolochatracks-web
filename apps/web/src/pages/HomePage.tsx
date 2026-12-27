@@ -11,7 +11,7 @@ const features = [
   },
   {
     title: "En construcción",
-    text: "Las cuentas, la importación, los mapas y las estadísticas llegarán en próximas versiones.",
+    text: "La importación de rutas, los mapas y las estadísticas llegarán en próximas versiones.",
   },
 ];
 

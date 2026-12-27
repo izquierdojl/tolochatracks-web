@@ -14,5 +14,7 @@ export default defineConfig({
     url: `${baseURL}/api/v1/health`,
     env: { E2E_PORT: String(port) },
     reuseExistingServer: false,
+    // Sin señal, el proceso no podría borrar su base de datos temporal.
+    gracefulShutdown: { signal: "SIGTERM", timeout: 10_000 },
   },
 });

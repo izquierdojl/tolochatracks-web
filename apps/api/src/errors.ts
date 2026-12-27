@@ -17,13 +17,21 @@ export class AppError extends Error {
   readonly status: number;
   readonly code: string;
   readonly details: ErrorDetail[];
+  readonly headers: Record<string, string>;
 
-  constructor(status: number, code: string, message: string, details: ErrorDetail[] = []) {
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    details: ErrorDetail[] = [],
+    headers: Record<string, string> = {},
+  ) {
     super(message);
     this.name = "AppError";
     this.status = status;
     this.code = code;
     this.details = details;
+    this.headers = headers;
   }
 }
 
@@ -46,13 +54,22 @@ function fromBodyParser(error: unknown): AppError | undefined {
   return undefined;
 }
 
+/** El enrutador de Express lanza un `URIError` con estado 400 ante `%ZZ` y similares. */
+function fromRouter(error: unknown): AppError | undefined {
+  if (error instanceof URIError && (error as { status?: unknown }).status === 400) {
+    return new AppError(400, "BAD_REQUEST", "La dirección de la petición no es válida");
+  }
+  return undefined;
+}
+
 export function errorHandler(logger: Logger): ErrorRequestHandler {
   return (error: unknown, _req, res, next) => {
     if (res.headersSent) {
       next(error);
       return;
     }
-    let appError = error instanceof AppError ? error : fromBodyParser(error);
+    let appError =
+      error instanceof AppError ? error : (fromBodyParser(error) ?? fromRouter(error));
     if (!appError) {
       logger.error("Error inesperado", error);
       appError = new AppError(500, "INTERNAL_ERROR", "Error interno del servidor");
@@ -60,6 +77,6 @@ export function errorHandler(logger: Logger): ErrorRequestHandler {
     const body: ErrorBody = {
       error: { code: appError.code, message: appError.message, details: appError.details },
     };
-    res.status(appError.status).json(body);
+    res.status(appError.status).set(appError.headers).json(body);
   };
 }

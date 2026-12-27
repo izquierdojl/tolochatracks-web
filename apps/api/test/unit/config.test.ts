@@ -63,3 +63,61 @@ describe("Configuración validada", () => {
     expect(lines[0]).toBe("conectando con ***");
   });
 });
+
+describe("Configuración del proxy", () => {
+  it("Valores por defecto: no confía en ningún proxy y exige HTTPS", () => {
+    for (const env of [valid, { ...valid, TRUSTED_PROXIES: "", ALLOW_INSECURE_HTTP: "" }]) {
+      expect(loadConfig(env)).toMatchObject({ trustedProxies: [], allowInsecureHttp: false });
+    }
+  });
+
+  it("admite direcciones, rangos y los nombres de Express", () => {
+    const env = {
+      ...valid,
+      TRUSTED_PROXIES:
+        "uniquelocal, loopback,10.0.0.1,192.168.0.0/16,::1,fd00::/8,10.0.0.0/8,fc00::/7,::ffff:10.0.0.0/104",
+      ALLOW_INSECURE_HTTP: "true",
+    };
+
+    expect(loadConfig(env)).toMatchObject({
+      trustedProxies: [
+        "uniquelocal",
+        "loopback",
+        "10.0.0.1",
+        "192.168.0.0/16",
+        "::1",
+        "fd00::/8",
+        "10.0.0.0/8",
+        "fc00::/7",
+        "::ffff:10.0.0.0/104",
+      ],
+      allowInsecureHttp: true,
+    });
+  });
+
+  it.each([
+    ["TRUSTED_PROXIES", "true"],
+    ["TRUSTED_PROXIES", "1"],
+    ["TRUSTED_PROXIES", "0.0.0.0/0"],
+    ["TRUSTED_PROXIES", "::/0"],
+    ["TRUSTED_PROXIES", "0.0.0.0/1,128.0.0.0/1"],
+    ["TRUSTED_PROXIES", "10.0.0.0/7"],
+    ["TRUSTED_PROXIES", "::/1,8000::/1"],
+    ["TRUSTED_PROXIES", "fc00::/6"],
+    // Express compara las IPv4 con los rangos IPv6 como `::ffff:a.b.c.d`.
+    ["TRUSTED_PROXIES", "::ffff:0:0/96"],
+    ["TRUSTED_PROXIES", "::ffff:0.0.0.0/97,::ffff:128.0.0.0/97"],
+    ["TRUSTED_PROXIES", "::/8"],
+    ["TRUSTED_PROXIES", "::1/64"],
+    ["TRUSTED_PROXIES", "fe80::1%eth0"],
+    ["TRUSTED_PROXIES", "10.0.0.0/33"],
+    ["TRUSTED_PROXIES", "loopback,proxy.local"],
+    ["ALLOW_INSECURE_HTTP", "1"],
+    ["ALLOW_INSECURE_HTTP", "si"],
+  ])("Valor no válido: %s=%s termina con error y nombra la variable", (name, value) => {
+    const result = run({ ...valid, [name]: value });
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(name);
+  });
+});

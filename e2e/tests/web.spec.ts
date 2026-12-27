@@ -138,6 +138,8 @@ test.describe("Accesibilidad básica", () => {
     await press("ArrowLeft");
     await expect(page.getByRole("radio", { name: "Oscuro" })).toBeChecked();
     await press("Tab");
+    await expect(page.getByRole("link", { name: "Entrar" })).toBeFocused();
+    await press("Tab");
     await expect(main.getByRole("link", { name: "Documentación de la API" })).toBeFocused();
 
     await open();

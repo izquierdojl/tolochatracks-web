@@ -6,23 +6,79 @@ Necesitas Docker con el complemento Compose y los archivos `docker-compose.yml` 
 
 ```sh
 cp .env.example .env
-# Edita .env y rellena DB_PASSWORD y DB_ROOT_PASSWORD.
+# Edita .env y rellena DB_PASSWORD, DB_ROOT_PASSWORD, ADMIN_EMAIL y ADMIN_PASSWORD.
 docker compose up -d --wait
 ```
 
 La web y la API quedan en `http://127.0.0.1:3000`. El estado está en `/api/v1/health` y la documentación de la API en `/api/v1/docs`.
 
-Las contraseñas se fijan al crear el volumen de MariaDB. Cambiarlas después en `.env` no las cambia en la base de datos.
+Las contraseñas de la base de datos se fijan al crear el volumen de MariaDB. Cambiarlas después en `.env` no las cambia en la base de datos.
+
+## Primer administrador
+
+Si no hay ninguna cuenta, al arrancar se crea un administrador con `ADMIN_EMAIL` y `ADMIN_PASSWORD`. La contraseña debe tener de 12 a 128 caracteres y no ser una de las comunes, el correo ni «Administrador». Si faltan o no sirven, la aplicación no arranca y `docker compose logs app` nombra las variables.
+
+Entra en la web con esos datos: te pedirá elegir otra contraseña. Desde **Cuentas** se crea la del resto de personas, cada una con una contraseña temporal que solo se muestra una vez y caduca a los 7 días. No hay registro público ni se envían correos.
+
+Con alguna cuenta creada, las dos variables se ignoran y puedes borrarlas de `.env`.
+
+Tras 5 fallos con un correo desde una misma dirección, o 30 desde una dirección, hay que esperar 15 minutos.
 
 ## Proxy HTTPS
 
-La aplicación no gestiona HTTPS y por defecto solo escucha en `127.0.0.1`. Para acceder desde otros equipos, pon delante un proxy inverso con certificado. Con Caddy basta:
+La aplicación no gestiona HTTPS y por defecto solo escucha en `127.0.0.1`. Por HTTP solo se puede entrar desde el propio equipo (`localhost` o `127.0.0.1`). Para acceder desde otros equipos, pon delante un proxy inverso con certificado. Con Caddy en el mismo equipo basta:
 
 ```text
 rutas.example.org {
     reverse_proxy 127.0.0.1:3000
 }
 ```
+
+Y en `.env`, indica que se confíe en él:
+
+```text
+TRUSTED_PROXIES=uniquelocal
+```
+
+Sin esa variable, al entrar aparece el error `HTTPS_REQUIRED`.
+
+**Atención:** `uniquelocal` solo es seguro mientras `BIND_ADDRESS` siga en `127.0.0.1`. Si abres el puerto a la red, cualquier equipo de ella podría falsear las cabeceras y hacerse pasar por el proxy: en ese caso indica la dirección IP exacta del proxy.
+
+También se admiten varios valores separados por comas y rangos de red, desde `/8` en IPv4 y `/7` en IPv6. Los más amplios se rechazan y la aplicación no arranca.
+
+Con otro proxy, comprueba que conserva la cabecera `Host` y envía `X-Forwarded-Proto` y `X-Forwarded-For`. Nginx no lo hace por defecto:
+
+```nginx
+proxy_set_header Host $http_host;
+proxy_set_header X-Forwarded-Proto $scheme;
+proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+```
+
+Usa `$http_host` y no `$host`, que descarta el puerto: con HTTPS en un puerto distinto del 443, no se podría entrar.
+
+## Uso sin HTTPS
+
+No se recomienda. Si aceptas que las contraseñas y las rutas viajen sin cifrar, por ejemplo en una red que controlas, define en `.env`:
+
+```text
+BIND_ADDRESS=0.0.0.0
+ALLOW_INSECURE_HTTP=true
+```
+
+Sin HTTPS el navegador no permite copiar con el botón la contraseña temporal: hay que seleccionarla.
+
+## Recuperar un administrador
+
+Si ningún administrador puede entrar, este comando asigna una contraseña temporal a uno y lo reactiva si estaba desactivado. Cambia el correo del final por el suyo:
+
+<!-- smoke:recuperacion -->
+```sh
+docker compose exec -T app node apps/api/dist/reset-admin.js admin@example.org
+```
+
+La contraseña aparece en la salida del comando, no en los registros. Si el correo no es de un administrador, no cambia nada y muestra los que hay.
+
+El comando no borra una espera por intentos fallidos. Aguarda los 15 minutos o reinicia la aplicación con `docker compose restart app`.
 
 ## Actualización
 
@@ -34,6 +90,16 @@ docker compose up -d --wait
 ```
 
 La aplicación aplica sola las migraciones pendientes al arrancar. Si una falla, se detiene e indica cuál: revisa `docker compose logs app`.
+
+### Desde la 0.1.0
+
+La versión siguiente añade las cuentas y **no arranca sin un primer administrador**.
+
+1. Haz una copia de seguridad.
+2. Añade `ADMIN_EMAIL` y `ADMIN_PASSWORD` a `.env`. Si usas un proxy, también `TRUSTED_PROXIES` (ver [Proxy HTTPS](#proxy-https)).
+3. Sustituye `docker-compose.yml` por el de la versión nueva: el anterior no pasa esas variables a la aplicación.
+4. Actualiza la imagen con los comandos anteriores. Al arrancar se crean las tablas y el administrador.
+5. Entra, cambia la contraseña y, si quieres, retira de `.env` las dos primeras variables.
 
 ## Copia de seguridad
 
@@ -75,3 +141,5 @@ docker compose up -d --wait
    ```
 
 4. Levanta los servicios con `docker compose up -d --wait`.
+
+**Para volver a la 0.1.0** hay que ejecutar el comando de reversión dos veces, una por cada migración de las cuentas. **Se borran todas las cuentas y sesiones**; haz antes la copia de seguridad.

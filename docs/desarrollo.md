@@ -10,9 +10,10 @@
 | `npm run test:db:up` | Arranca la MariaDB de pruebas |
 | `npm run test:integration` | Tests contra MariaDB |
 | `npm run test:db:down` | Para la MariaDB de pruebas y borra sus datos |
-| `npm run test:e2e` | Compila y ejecuta los tests de navegador |
+| `npm run test:e2e` | Compila y ejecuta los tests de navegador. Necesita la MariaDB de pruebas |
 | `npm run smoke` | Construye la imagen y la comprueba con Docker Compose |
 | `npm run migrate:revert -- --confirmar` | Revierte la última migración |
+| `npm run reset-admin -- correo@example.org` | Asigna una contraseña temporal a un administrador |
 | `npm run version:set -- X.Y.Z` | Cambia la versión en todos los paquetes |
 | `npm run version:check` | Comprueba que la versión supera a la publicada |
 | `npm run repo:check` | Comprueba la configuración del repositorio en GitHub |
@@ -27,13 +28,15 @@ npm run test:integration
 npm run test:db:down
 ```
 
+Los tests de navegador (`npm run test:e2e`) usan la misma MariaDB: sirven la web con la aplicación real sobre una base de datos temporal que se borra al parar.
+
 Se puede usar otro servidor con `TEST_DB_HOST`, `TEST_DB_PORT`, `TEST_DB_USER` y `TEST_DB_PASSWORD`. Para cambiar el puerto del contenedor, define `TEST_DB_PORT`.
 
 ## Migraciones
 
 El esquema solo cambia con migraciones. Se aplican solas al arrancar, en el orden alfabético de su nombre.
 
-1. Crea un archivo en `apps/api/src/db/migrations/`, con un número correlativo: `0001_crear_rutas.ts`.
+1. Crea un archivo en `apps/api/src/db/migrations/`, con el número siguiente al último: `0003_crear_rutas.ts`.
 2. Escribe `up` y su reversión `down`:
 
    ```ts
@@ -53,10 +56,10 @@ El esquema solo cambia con migraciones. Se aplican solas al arrancar, en el orde
 3. Regístrala en `apps/api/src/db/migrations/index.ts`:
 
    ```ts
-   import { crearRutas } from "./0001_crear_rutas.ts";
+   import { crearRutas } from "./0003_crear_rutas.ts";
 
    export const migrations: Record<string, Migration> = {
-     "0001_crear_rutas": crearRutas,
+     "0003_crear_rutas": crearRutas,
    };
    ```
 

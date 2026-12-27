@@ -4,7 +4,7 @@ Aplicación libre y autoalojada, con API y web, para archivar, consultar y anali
 
 ## Estado
 
-En construcción. Está la base: API con estado del servicio y documentación, web con la identidad y los temas, conexión con MariaDB, migraciones reversibles e imagen Docker. **Todavía no hay cuentas, rutas, mapas ni estadísticas.**
+En construcción. Están la base (API documentada, web con la identidad y los temas, MariaDB, migraciones reversibles e imagen Docker) y las cuentas: primer administrador, acceso con sesión, gestión de cuentas y datos propios. **Todavía no hay rutas, mapas ni estadísticas.**
 
 ## Instalación
 
@@ -18,10 +18,11 @@ Necesitas Node.js 26 (ver `.nvmrc`) y Docker.
 npm ci
 npm run test:db:up
 docker compose -f docker-compose.test.yml exec db mariadb -u root -ptest -e "CREATE DATABASE IF NOT EXISTS tolochatracks_dev"
-DB_HOST=127.0.0.1 DB_PORT=3307 DB_NAME=tolochatracks_dev DB_USER=root DB_PASSWORD=test npm run dev
+DB_HOST=127.0.0.1 DB_PORT=3307 DB_NAME=tolochatracks_dev DB_USER=root DB_PASSWORD=test \
+  ADMIN_EMAIL=admin@example.org ADMIN_PASSWORD=pinos-de-tolocha-2026 npm run dev
 ```
 
-La web queda en `http://localhost:5173` y la API en `http://localhost:3000/api/v1`. El ejemplo usa la MariaDB desechable de los tests.
+La web queda en `http://localhost:5173` y la API en `http://localhost:3000/api/v1`. El ejemplo usa la MariaDB desechable de los tests. `ADMIN_EMAIL` y `ADMIN_PASSWORD` crean el primer administrador, que al entrar elige otra contraseña; solo hacen falta mientras no haya cuentas.
 
 Antes de enviar cambios:
 

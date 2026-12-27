@@ -13,7 +13,13 @@ const root = resolve(import.meta.dirname, "..");
 const id = randomBytes(4).toString("hex");
 const image = process.env.SMOKE_IMAGE ?? `tolochatracks-smoke:${id}`;
 const work = mkdtempSync(join(tmpdir(), "tt-smoke-"));
-const passwords = { app: `app-${randomBytes(12).toString("hex")}`, root: `root-${randomBytes(12).toString("hex")}` };
+const passwords = {
+  app: `app-${randomBytes(12).toString("hex")}`,
+  root: `root-${randomBytes(12).toString("hex")}`,
+  admin: `admin-${randomBytes(12).toString("hex")}`,
+};
+/** El correo del comando de recuperación que aparece en la guía. */
+const adminEmail = "admin@example.org";
 const projects: NodeJS.ProcessEnv[] = [];
 
 /** Entorno limpio: las variables de quien ejecuta no deben influir en Compose. */
@@ -43,7 +49,7 @@ async function freePort(): Promise<number> {
   return port;
 }
 
-/** Como la persona que instala: copia el ejemplo y define las contraseñas. */
+/** Como la persona que instala: copia el ejemplo y define lo necesario. */
 async function project(suffix: string, values: Record<string, string>) {
   const port = await freePort();
   const settings = { APP_PORT: String(port), TOLOCHATRACKS_IMAGE: image, ...values };
@@ -60,7 +66,7 @@ async function project(suffix: string, values: Record<string, string>) {
     COMPOSE_ENV_FILES: envFile,
   };
   projects.push(env);
-  return { env, url: `http://127.0.0.1:${port}`, port };
+  return { env, url: `http://127.0.0.1:${port}`, port, envFile };
 }
 
 const up = (env: NodeJS.ProcessEnv) => compose(env, "up", "-d", "--wait", "--no-build");
@@ -85,6 +91,20 @@ function noSecrets(env: NodeJS.ProcessEnv) {
   for (const secret of Object.values(passwords)) assert.ok(!output.includes(secret), "Hay una contraseña en los registros");
 }
 
+/** Entra como lo haría la web y devuelve el estado y la cuenta. */
+async function signIn(url: string, password: string) {
+  const send = () =>
+    fetch(`${url}/api/v1/sesion`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: url },
+      body: JSON.stringify({ correo: adminEmail, clave: password }),
+    });
+  // Tras recrear el contenedor puede quedar abierta una conexión con el anterior.
+  const response = await send().catch(send);
+  const body = (await response.json()) as { cuenta?: { rol: string; cambioPendiente: boolean } };
+  return { status: response.status, account: body.cuenta };
+}
+
 const step = (name: string) => console.log(`- ${name}`);
 
 async function main() {
@@ -106,7 +126,18 @@ async function main() {
     assert.equal(containers, "", "No debía crearse ningún contenedor");
   }
 
-  const values = { DB_PASSWORD: passwords.app, DB_ROOT_PASSWORD: passwords.root };
+  const database = { DB_PASSWORD: passwords.app, DB_ROOT_PASSWORD: passwords.root };
+  const values = { ...database, ADMIN_EMAIL: adminEmail, ADMIN_PASSWORD: passwords.admin };
+
+  step("Falta el primer administrador");
+  const unmanaged = await project("sin-admin", database);
+  const failed = run("docker", ["compose", "up", "-d", "--wait", "--wait-timeout", "60", "--no-build"], unmanaged.env);
+  assert.notEqual(failed.status, 0, "La aplicación no debía quedar saludable");
+  const complaint = logs(unmanaged.env);
+  assert.match(complaint, /ADMIN_EMAIL/);
+  assert.match(complaint, /ADMIN_PASSWORD/);
+  compose(unmanaged.env, "down", "-v");
+
   const first = await project("uno", values);
 
   step("Primera instalación");
@@ -117,6 +148,10 @@ async function main() {
   assert.match(await (await fetch(first.url)).text(), /<title>TolochaTracks<\/title>/);
   const appId = compose(first.env, "ps", "-q", "app");
   assert.equal(must("docker", ["inspect", "-f", "{{.State.Health.Status}}", appId]), "healthy");
+  const entered = await signIn(first.url, passwords.admin);
+  assert.equal(entered.status, 200);
+  assert.equal(entered.account?.rol, "administrador");
+  assert.equal(entered.account?.cambioPendiente, true);
 
   step("Puertos publicados");
   const published = (service: string) => {
@@ -146,6 +181,21 @@ async function main() {
   compose(first.env, "down");
   up(first.env);
   assert.equal(read(first.env), "Peñarroya ⛰️🌲");
+
+  step("Administrador retirado de la configuración");
+  const without = readFileSync(first.envFile, "utf8").replace(/^ADMIN_(EMAIL|PASSWORD)=.*$/gm, "");
+  writeFileSync(first.envFile, without);
+  up(first.env);
+  assert.equal((await signIn(first.url, passwords.admin)).status, 200);
+
+  step("Recuperar un administrador");
+  const recovery = must("sh", ["-euc", documented("recuperacion")], first.env);
+  const temporary = recovery.match(/Contraseña temporal: (\S+)/)?.[1];
+  assert.ok(temporary, "El comando no ha mostrado la contraseña temporal");
+  const recovered = await signIn(first.url, temporary);
+  assert.equal(recovered.status, 200);
+  assert.equal(recovered.account?.cambioPendiente, true);
+  assert.ok(!logs(first.env).includes(temporary), "La contraseña temporal está en los registros");
 
   step("Copia y restauración");
   must("sh", ["-euc", documented("copia")], first.env);
