@@ -5,9 +5,11 @@ import { AVATAR_MAX_BYTES } from "../accounts/avatar-image.ts";
 import { nameField, ROUTE_VIEWS, TIME_ZONES, timeZoneField } from "../accounts/fields.ts";
 import { type Account, ownAccountSchema, ownView } from "../accounts/model.ts";
 import { changePassword, updateProfile } from "../accounts/self.ts";
+import { actorOf } from "../activity/client.ts";
 import type { AttemptLimiter } from "../auth/attempts.ts";
 import { setSessionCookie } from "../auth/cookie.ts";
 import type { Database } from "../db/database.ts";
+import { withoutData } from "../db/without-data.ts";
 import type { RouteDefinition } from "./define.ts";
 
 const passwords = z.strictObject({
@@ -43,10 +45,13 @@ export function accountRoutes(services: {
       responses: { 204: { description: "Contraseña cambiada" } },
       handler: async ({ body, identity }, req, res) => {
         const { actual, nueva } = body as z.infer<typeof passwords>;
-        const sessionId = await changePassword(services, identity, {
-          current: actual,
-          next: nueva,
-        });
+        const sessionId = await changePassword(
+          services,
+          identity,
+          { current: actual, next: nueva },
+          actorOf(req),
+          now(),
+        ).catch(withoutData("cambiar la contraseña"));
         setSessionCookie(req, res, sessionId, identity.keep);
         res.status(204).end();
       },
@@ -58,9 +63,15 @@ export function accountRoutes(services: {
       access: "account",
       body: profile,
       responses: { 200: { description: "Datos guardados", schema: own } },
-      handler: async ({ body, identity }, _req, res) => {
+      handler: async ({ body, identity }, req, res) => {
         const changes = body as z.infer<typeof profile>;
-        const account = await updateProfile(db, identity.account, changes);
+        const account = await updateProfile(
+          db,
+          identity.account,
+          changes,
+          actorOf(req),
+          now(),
+        ).catch(withoutData("guardar los datos propios"));
         await sendAccount(res, account);
       },
     },
@@ -84,8 +95,8 @@ export function accountRoutes(services: {
       access: "account",
       rawBody: { limit: AVATAR_MAX_BYTES },
       responses: { 200: { description: "Avatar guardado", schema: own } },
-      handler: async ({ body, identity }, _req, res) => {
-        await saveAvatar(db, identity.account.id, body as Buffer, now());
+      handler: async ({ body, identity }, req, res) => {
+        await saveAvatar(db, identity.account.id, body as Buffer, now(), actorOf(req));
         await sendAccount(res, identity.account);
       },
     },
@@ -95,8 +106,10 @@ export function accountRoutes(services: {
       summary: "Quitar el avatar propio",
       access: "account",
       responses: { 200: { description: "Sin avatar, aunque no lo hubiera", schema: own } },
-      handler: async ({ identity }, _req, res) => {
-        await removeAvatar(db, identity.account.id);
+      handler: async ({ identity }, req, res) => {
+        await removeAvatar(db, identity.account.id, now(), actorOf(req)).catch(
+          withoutData("quitar el avatar"),
+        );
         await sendAccount(res, identity.account);
       },
     },

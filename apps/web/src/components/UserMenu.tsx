@@ -42,6 +42,7 @@ export function UserMenu({ account, onLogout }: { account: Account; onLogout: ()
   const links = account.cambioPendiente
     ? []
     : [
+        { to: "/registro", label: "Registro" },
         { to: "/configuracion", label: "Configuración" },
         ...(account.rol === "administrador"
           ? [{ to: "/administracion/cuentas", label: "Cuentas" }]

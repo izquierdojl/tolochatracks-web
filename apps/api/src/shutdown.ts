@@ -3,7 +3,8 @@ import type { Logger } from "./logger.ts";
 
 /** Docker mata el proceso a los 10 segundos: se deja margen para cerrar. */
 export const DRAIN_TIMEOUT_MS = 7000;
-const CLOSE_TIMEOUT_MS = 1000;
+/** Límite de toda la parada, con lo que se esté guardando. */
+const STOP_TIMEOUT_MS = 9000;
 
 /** Deja de aceptar conexiones, termina las peticiones en curso y cierra recursos. */
 export async function shutdown(
@@ -11,6 +12,7 @@ export async function shutdown(
   close: () => Promise<void>,
   logger: Logger,
 ): Promise<void> {
+  const started = Date.now();
   const force = setTimeout(() => server.closeAllConnections(), DRAIN_TIMEOUT_MS);
   await new Promise<void>((resolve) => {
     server.close(() => resolve());
@@ -22,7 +24,7 @@ export async function shutdown(
   await Promise.race([
     close().catch((error: unknown) => logger.error("Error al cerrar las conexiones", error)),
     new Promise<void>((resolve) => {
-      timer = setTimeout(resolve, CLOSE_TIMEOUT_MS);
+      timer = setTimeout(resolve, Math.max(0, STOP_TIMEOUT_MS - (Date.now() - started)));
     }),
   ]);
   clearTimeout(timer);

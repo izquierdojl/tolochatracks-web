@@ -6,6 +6,7 @@ import { SessionWatcher } from "./auth/SessionWatcher.tsx";
 import { Layout } from "./components/Layout.tsx";
 import { Loading } from "./components/ui.tsx";
 import { AccountsPage } from "./pages/AccountsPage.tsx";
+import { ActivityPage } from "./pages/ActivityPage.tsx";
 import { ChangePasswordPage } from "./pages/ChangePasswordPage.tsx";
 import { HomePage } from "./pages/HomePage.tsx";
 import { ImportPage } from "./pages/ImportPage.tsx";
@@ -36,6 +37,7 @@ export function App() {
             <Route path="/cambiar-clave" element={<ChangePasswordPage />} />
           </Route>
           <Route element={<RequireSession level="account" />}>
+            <Route path="/registro" element={<ActivityPage />} />
             <Route path="/configuracion" element={<SettingsPage />} />
             <Route path="/importar" element={<ImportPage />} />
             <Route path="/rutas" element={<TracksPage />} />

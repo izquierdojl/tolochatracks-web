@@ -1,4 +1,6 @@
-// La tarea que elimina las rutas caducadas de la papelera, al arrancar y cada hora.
+// La tarea horaria: elimina las rutas caducadas de la papelera y las entradas
+// caducadas del registro, al arrancar y cada hora.
+import { purgeActivity } from "./activity/list.ts";
 import type { Database } from "./db/database.ts";
 import { withoutData } from "./db/without-data.ts";
 import type { Logger } from "./logger.ts";
@@ -28,7 +30,7 @@ export function createPurge({
   let timer: NodeJS.Timeout | undefined;
   let stopping = false;
 
-  async function pass() {
+  async function purgeTrash() {
     try {
       const { purged, failed, error } = await purgeExpired(db, now, () => stopping);
       if (purged) logger.info(`Papelera: ${purged} rutas caducadas eliminadas`);
@@ -38,12 +40,26 @@ export function createPurge({
     }
   }
 
+  async function purgeRegistry() {
+    try {
+      const purged = await purgeActivity(db, now, () => stopping);
+      if (purged) logger.info(`Registro: ${purged} entradas caducadas eliminadas`);
+    } catch (error) {
+      report(error, "purgar el registro");
+    }
+  }
+
+  async function pass() {
+    await purgeTrash();
+    await purgeRegistry();
+  }
+
   /** Un solo registro por pasada, y sin datos de las rutas. */
   function report(error: unknown, action: string) {
     try {
       withoutData(action)(error);
     } catch (safe) {
-      logger.error("Fallo de la purga, se repetirá en la siguiente", safe);
+      logger.error("Fallo de la purga, se repetirá en la siguiente: " + (safe as Error).message);
     }
   }
 

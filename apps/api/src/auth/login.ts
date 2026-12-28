@@ -1,6 +1,7 @@
 import { verifyAbsentPassword, verifyPassword } from "../accounts/password.ts";
 import { findByEmail, findById } from "../accounts/repository.ts";
 import type { Account } from "../accounts/model.ts";
+import type { ActivityBackground } from "../activity/background.ts";
 import type { Database } from "../db/database.ts";
 import { retryDeadlock } from "../db/deadlock.ts";
 import { AppError } from "../errors.ts";
@@ -17,7 +18,11 @@ export interface LoginServices {
   db: Database;
   limiter: AttemptLimiter;
   now: () => Date;
+  background: ActivityBackground;
 }
+
+export type RejectionReason = "CLAVE" | "DESACTIVADA" | "CADUCADA";
+export type OnRejected = (account: Account, motivo: RejectionReason, wait?: boolean) => void;
 
 const invalidCredentials = () =>
   new AppError(401, "INVALID_CREDENTIALS", "Correo o contraseña incorrectos");
@@ -25,6 +30,7 @@ const invalidCredentials = () =>
 export async function login(
   { db, limiter, now }: LoginServices,
   input: { email: string; password: string; keep: boolean; address: string },
+  onRejected?: OnRejected,
 ): Promise<{ account: Account; sessionId: string }> {
   const address = addressKey(input.address);
   const accountKey = `correo:${address}:${input.email}`;
@@ -46,16 +52,21 @@ export async function login(
     attempt.release();
     throw error;
   }
+  if (account && !matches) {
+    onRejected?.(account, "CLAVE", attempt.reached(accountKey));
+  }
   if (!account || !matches) throw invalidCredentials();
   attempt.release();
   attempt.clear(accountKey);
 
   // Solo se explica el motivo a quien ha demostrado conocer la contraseña.
   if (!account.active) {
+    onRejected?.(account, "DESACTIVADA");
     throw new AppError(403, "ACCOUNT_DISABLED", "La cuenta está desactivada");
   }
   const at = now();
   if (account.mustChangePassword && account.passwordExpiresAt && at >= account.passwordExpiresAt) {
+    onRejected?.(account, "CADUCADA");
     throw new AppError(
       403,
       "TEMPORARY_PASSWORD_EXPIRED",

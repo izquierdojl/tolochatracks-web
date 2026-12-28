@@ -5,7 +5,7 @@ Seguimiento de lo que queda por hacer y de las decisiones que lo condicionan. Ac
 - **Las specs mandan:** lo ya construido se describe en `openspec/specs/`, no aquí.
 - **Decisiones de producto iniciales:** están completas en la [propuesta de `base-proyecto-y-ci`](../openspec/changes/archive/2026-12-27-base-proyecto-y-ci/proposal.md). Aquí solo se resumen.
 
-Última revisión: 27/12/2026.
+Última revisión: 28/12/2026.
 
 ## Cambios planeados
 
@@ -18,6 +18,7 @@ Seguimiento de lo que queda por hacer y de las decisiones que lo condicionan. Ac
 | 5 | `edicion-y-papelera` | Editar, etiquetar, borrar y restaurar rutas | Archivado el 27/12/2026 |
 | 6 | `panel-estadisticas` | Panel de estadísticas, calendario anual y récords | Archivado el 27/12/2026 |
 | 7 | `configuracion-y-tarjetas` | Vista de tarjetas, vista por defecto, menú de usuario, «Configuración» y avatar | Archivado el 27/12/2026 |
+| 8 | `registro-actividad` | Registro por cuenta de importaciones, rutas, etiquetas, accesos, cuenta y descargas | Archivado el 28/12/2026 |
 
 ### 2. `cuentas-y-acceso`
 
@@ -79,6 +80,16 @@ Archivado el 27/12/2026. Las specs vigentes describen lo construido; la propuest
 - [x] Menú de usuario con «Configuración», «Cuentas» y «Cerrar sesión».
 - [x] Avatar propio, recortado y preparado en el navegador.
 
+### 8. `registro-actividad`
+
+Archivado el 28/12/2026. Las specs vigentes describen lo construido; la propuesta y sus decisiones están en [`openspec/changes/archive/2026-12-28-registro-actividad`](../openspec/changes/archive/2026-12-28-registro-actividad/proposal.md).
+
+- [x] Página «Registro» en el menú de usuario, con filtros por tipo, origen, fechas y «Solo errores», y vaciado con confirmación.
+- [x] Anota las importaciones desde la web y desde la app, también las que fallan enteras, con el nombre del archivo que envía la web.
+- [x] Anota ediciones, papelera, restauraciones, eliminaciones, purgas automáticas, etiquetas, accesos, cambios de cuenta, acciones del administrador y descargas.
+- [x] Un año de conservación. Al eliminar definitivamente una ruta, sus entradas solo conservan la fecha y la actividad.
+- [x] La app Android ya envía rutas a la API desde la 0.14.0: se corrige lo que decían `AGENTS.md` y esta hoja.
+
 ## Mejoras técnicas pendientes
 
 Proceden de la verificación de `base-proyecto-y-ci`. Ninguna es crítica.
@@ -117,9 +128,11 @@ Proceden de la verificación de `base-proyecto-y-ci`. Ninguna es crítica.
 | 27/12/2026 | Con `panel-estadisticas`, al entrar sin destino se irá al panel. Sustituye a la decisión de ir al historial, vigente hasta entonces. |
 | 27/12/2026 | Con dos rutas, la papelera pide confirmación en tarjetas, como en la lista. «Deshacer» solo aparece con una. |
 | 27/12/2026 | El avatar solo lo ve su dueño y se guarda en MariaDB. La comprobación del JPEG la hace el servidor, sin decodificar la imagen. |
+| 28/12/2026 | El registro lo ve cada cuenta solo para sí misma, dura un año y puede vaciarse; el vaciado deja una entrada. Anota accesos con IP y navegador, y el administrador aparece sin identidad. |
+| 28/12/2026 | Las entradas de accesos y cierres se escriben después de responder, también si el cliente corta antes. Una parada espera a lo pendiente hasta 9 segundos. |
 
 ## Fuera de la primera versión
 
-Sincronización con la app Flutter, rutas compartidas, alta manual, planificador, mapa con todas las rutas, fotos, equipamiento y formatos FIT, TCX y KML.
+La app Android ya envía rutas a la API desde su versión 0.14.0. Quedan fuera las carpetas vigiladas, los tokens de API y otras formas nuevas de importar, las rutas compartidas, el alta manual, el planificador, el mapa con todas las rutas, las fotos, el equipamiento y los formatos FIT, TCX y KML.
 
 El mapa con todas las rutas es el candidato natural tras `panel-estadisticas`.

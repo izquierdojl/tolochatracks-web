@@ -1,5 +1,7 @@
 import type { Response } from "express";
 import type { z } from "zod";
+import type { ActivityBackground } from "../activity/background.ts";
+import { actorOf } from "../activity/client.ts";
 import type { Database } from "../db/database.ts";
 import { baseName } from "../exports/filename.ts";
 import { gpxBlocks } from "../exports/gpx.ts";
@@ -21,7 +23,15 @@ function attachment(res: Response, type: keyof typeof TYPES, name: string) {
   res.setHeader("X-Content-Type-Options", "nosniff");
 }
 
-export function downloadRoutes({ db }: { db: Database }): RouteDefinition[] {
+export function downloadRoutes({
+  db,
+  now,
+  background,
+}: {
+  db: Database;
+  now: () => Date;
+  background: ActivityBackground;
+}): RouteDefinition[] {
   async function exported(accountId: number, id: number) {
     const route = await loadRoute(db, accountId, id);
     const trace = await loadTrace(db, accountId, route);
@@ -51,12 +61,29 @@ export function downloadRoutes({ db }: { db: Database }): RouteDefinition[] {
     access: "account",
     params: routeParams,
     responses: { 200: { description: "El archivo, como adjunto", contentType: TYPES[format] } },
-    handler: async ({ params, identity }, _req, res) => {
+    handler: async ({ params, identity }, req, res) => {
       const { id } = params as z.infer<typeof routeParams>;
       const { route, data } = await exported(identity.account.id, id);
       const { timeZone } = identity.account;
       const name = baseName(route.inicio, timeZone, route.actividad, routeIdentifier(data));
+      const at = now();
       attachment(res, format, name);
+      // Solo al terminar de enviarlo: una descarga interrumpida no se anota.
+      res.once("finish", () => {
+        background.add(identity.account.id, at, {
+          tipo: "descarga",
+          suceso: format,
+          actor: actorOf(req),
+          rutas: [
+            {
+              rutaId: route.id,
+              inicio: route.inicio,
+              actividad: route.actividad,
+              nombre: route.nombre,
+            },
+          ],
+        });
+      });
       await writeBlocks(res, blocks(data, timeZone));
     },
   });
@@ -76,7 +103,7 @@ export function downloadRoutes({ db }: { db: Database }): RouteDefinition[] {
           contentType: [TYPES.gpx, TYPES.json],
         },
       },
-      handler: async ({ params, identity }, _req, res) => {
+      handler: async ({ params, identity }, req, res) => {
         const { id } = params as z.infer<typeof routeParams>;
         const accountId = identity.account.id;
         const route = await loadRoute(db, accountId, id);
@@ -86,7 +113,23 @@ export function downloadRoutes({ db }: { db: Database }): RouteDefinition[] {
         const identifier =
           appId ?? routeIdentifier({ appId, ...(await loadTrace(db, accountId, route)) });
         const name = baseName(route.inicio, identity.account.timeZone, route.actividad, identifier);
+        const at = now();
         attachment(res, route.origen, `${name}_original`);
+        res.once("finish", () => {
+          background.add(accountId, at, {
+            tipo: "descarga",
+            suceso: "original",
+            actor: actorOf(req),
+            rutas: [
+              {
+                rutaId: route.id,
+                inicio: route.inicio,
+                actividad: route.actividad,
+                nombre: route.nombre,
+              },
+            ],
+          });
+        });
         res.end(content);
       },
     },

@@ -12,6 +12,8 @@ import { crearEtiquetas } from "./0010_crear_etiquetas.ts";
 import { crearRutasEtiquetas } from "./0011_crear_rutas_etiquetas.ts";
 import { anadirVistaRutas } from "./0012_anadir_vista_rutas.ts";
 import { crearAvatares } from "./0013_crear_avatares.ts";
+import { crearRegistro } from "./0014_crear_registro.ts";
+import { crearRegistroRutas } from "./0015_crear_registro_rutas.ts";
 
 /**
  * Registro de migraciones, aplicadas por orden alfabético de su nombre.
@@ -31,4 +33,6 @@ export const migrations: Record<string, Migration> = {
   "0011_crear_rutas_etiquetas": crearRutasEtiquetas,
   "0012_anadir_vista_rutas": anadirVistaRutas,
   "0013_crear_avatares": crearAvatares,
+  "0014_crear_registro": crearRegistro,
+  "0015_crear_registro_rutas": crearRegistroRutas,
 };

@@ -20,16 +20,29 @@ export async function importContext() {
     admin: await t.signIn(ADMIN),
   };
 
-  function upload(file: Buffer, { cookie = cookies.ana, replace, restore }: UploadOptions = {}) {
-    return request(t.server)
+  function upload(
+    file: Buffer,
+    {
+      cookie = cookies.ana,
+      replace,
+      restore,
+      userAgent,
+      fileName,
+      headers = {},
+    }: UploadOptions = {},
+  ) {
+    const pending = request(t.server)
       .post("/api/v1/importaciones")
       .query({
         ...(replace === undefined ? {} : { reemplazar: replace }),
         ...(restore === undefined ? {} : { restaurar: restore }),
       })
       .set("Cookie", cookie)
-      .set("Content-Type", "application/octet-stream")
-      .send(file);
+      .set("Content-Type", "application/octet-stream");
+    if (userAgent !== undefined) pending.set("User-Agent", userAgent);
+    if (fileName !== undefined) pending.set("X-Nombre-Archivo", encodeURIComponent(fileName));
+    for (const [name, value] of Object.entries(headers)) pending.set(name, value);
+    return pending.send(file);
   }
 
   return {
@@ -63,6 +76,9 @@ export interface UploadOptions {
   cookie?: string;
   replace?: number | string;
   restore?: number | string;
+  userAgent?: string;
+  fileName?: string;
+  headers?: Record<string, string>;
 }
 
 export type ImportContext = Awaited<ReturnType<typeof importContext>>;

@@ -1,6 +1,6 @@
 ---
 description: Implementar un cambio aprobado
-model: claude-agent/sonnet
+model: opencode-go/deepseek-v4.1-flash
 subagent: true
 ---
 <!-- generado por sdd-template: no editar, usar "sdd sync" -->

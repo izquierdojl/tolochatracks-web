@@ -8,7 +8,9 @@ import {
 } from "../accounts/admin.ts";
 import { emailField, nameField, ROLES } from "../accounts/fields.ts";
 import { listedAccountSchema, listedView } from "../accounts/model.ts";
+import { actorOf } from "../activity/client.ts";
 import type { Database } from "../db/database.ts";
+import { withoutData } from "../db/without-data.ts";
 import type { RouteDefinition } from "./define.ts";
 
 const id = z.object({ id: z.coerce.number().int().min(1).max(4_294_967_295) });
@@ -74,9 +76,16 @@ export function accountsRoutes({ db, now }: { db: Database; now: () => Date }): 
       params: id,
       body: changes,
       responses: { 200: { description: "Cuenta cambiada", schema: account } },
-      handler: async ({ params, body, identity }, _req, res) => {
+      handler: async ({ params, body, identity }, req, res) => {
         const input = body as z.infer<typeof changes>;
-        const updated = await updateAccount(db, identity.account.id, idOf(params), input);
+        const updated = await updateAccount(
+          db,
+          identity.account.id,
+          idOf(params),
+          input,
+          actorOf(req),
+          now(),
+        ).catch(withoutData("cambiar la cuenta"));
         res.json({ cuenta: listedView(updated) });
       },
     },
@@ -93,7 +102,7 @@ export function accountsRoutes({ db, now }: { db: Database; now: () => Date }): 
           identity.account.id,
           idOf(params),
           now(),
-        );
+        ).catch(withoutData("asignar la contraseña temporal"));
         res.json({ claveTemporal });
       },
     },

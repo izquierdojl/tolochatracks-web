@@ -1,4 +1,7 @@
 // Cambio de los datos que añade la persona y corrección de la actividad.
+import type { Actor } from "../activity/client.ts";
+import { routeChanges } from "../activity/changes.ts";
+import { record } from "../activity/record.ts";
 import type { Activity } from "../calculations/types.ts";
 import type { Database } from "../db/database.ts";
 import { AppError } from "../errors.ts";
@@ -40,9 +43,11 @@ async function save(
   id: number,
   changes: Changes,
   computed: { traceId: number; derived: Derived } | undefined,
+  actor: Actor,
+  now: Date,
 ) {
   const current = await visibleRoutes(trx, accountId)
-    .select(["actividad", "trazado_id"])
+    .select(["actividad", "trazado_id", "nombre", "notas"])
     .where("rutas.id", "=", id)
     .executeTakeFirst();
   if (!current) throw routeNotFound();
@@ -52,6 +57,7 @@ async function save(
   // Las cifras no sirven si mientras tanto han cambiado los puntos o la actividad.
   if (corrected && computed?.traceId !== current.trazado_id) return undefined;
 
+  const beforeTags = await routeTags(trx, accountId, id);
   const values = {
     ...(nombre === undefined ? {} : { nombre: nombre || null }),
     ...(notas === undefined ? {} : { notas: notas || null }),
@@ -70,13 +76,56 @@ async function save(
   if (etiquetas !== undefined) await setRouteTags(trx, accountId, id, etiquetas);
 
   const saved = await visibleRoutes(trx, accountId)
-    .select(["rutas.id", "nombre", "notas", "actividad"])
+    .select(["rutas.id", "nombre", "notas", "actividad", "inicio"])
     .where("rutas.id", "=", id)
     .executeTakeFirstOrThrow();
-  return { ...saved, etiquetas: await routeTags(trx, accountId, id) };
+  const afterTags = await routeTags(trx, accountId, id);
+  const cambios = routeChanges(
+    {
+      nombre: current.nombre,
+      actividad: current.actividad,
+      etiquetas: beforeTags.map((tag) => tag.nombre),
+    },
+    {
+      nombre: saved.nombre,
+      actividad: saved.actividad,
+      etiquetas: afterTags.map((tag) => tag.nombre),
+    },
+    current.notas !== saved.notas,
+  );
+  if (cambios.length) {
+    await record(trx, accountId, now, {
+      tipo: "ruta",
+      suceso: "editada",
+      actor,
+      rutas: [
+        {
+          rutaId: id,
+          inicio: saved.inicio,
+          actividad: saved.actividad,
+          nombre: saved.nombre,
+          datos: { cambios },
+        },
+      ],
+    });
+  }
+  return {
+    id: saved.id,
+    nombre: saved.nombre,
+    notas: saved.notas,
+    actividad: saved.actividad,
+    etiquetas: afterTags,
+  };
 }
 
-export async function editRoute(db: Database, accountId: number, id: number, changes: Changes) {
+export async function editRoute(
+  db: Database,
+  accountId: number,
+  id: number,
+  changes: Changes,
+  actor: Actor,
+  now: Date,
+) {
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
     // Fuera de la transacción: una ruta enorme puede tardar segundos.
     const computed =
@@ -84,7 +133,7 @@ export async function editRoute(db: Database, accountId: number, id: number, cha
         ? undefined
         : await recalculate(db, accountId, id, changes.actividad);
     const saved = await withAccountLock(db, accountId, (trx) =>
-      save(trx, accountId, id, changes, computed),
+      save(trx, accountId, id, changes, computed, actor, now),
     );
     if (saved) return saved;
   }

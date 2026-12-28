@@ -18,6 +18,8 @@ export type Reservation =
       release: () => void;
       /** Borra todos los fallos de una clave. */
       clear: (key: string) => void;
+      /** Este intento ha completado el límite de esa clave. */
+      reached: (key: string) => boolean;
     }
   | { allowed: false; retryAfterSeconds: number };
 
@@ -66,10 +68,14 @@ export class AttemptLimiter {
     const wait = Math.max(0, ...waits);
     if (wait > 0) return { allowed: false, retryAfterSeconds: Math.ceil(wait / 1000) };
 
+    const reachedKeys = new Set<string>();
     for (const { key, limit } of limits) {
       const entry = this.entry(key, now);
       entry.attempts.push(now);
-      if (entry.attempts.length >= limit) entry.blockedUntil = now + ATTEMPT_WINDOW_MS;
+      if (entry.attempts.length >= limit) {
+        entry.blockedUntil = now + ATTEMPT_WINDOW_MS;
+        reachedKeys.add(key);
+      }
     }
     return {
       allowed: true,
@@ -79,10 +85,17 @@ export class AttemptLimiter {
           const index = entry?.attempts.indexOf(now) ?? -1;
           if (!entry || index < 0) continue;
           entry.attempts.splice(index, 1);
-          if (entry.attempts.length < limit) entry.blockedUntil = undefined;
+          if (entry.attempts.length < limit) {
+            entry.blockedUntil = undefined;
+            reachedKeys.delete(key);
+          }
         }
       },
-      clear: (key) => void this.entries.delete(key),
+      clear: (key) => {
+        this.entries.delete(key);
+        reachedKeys.delete(key);
+      },
+      reached: (key) => reachedKeys.has(key),
     };
   }
 

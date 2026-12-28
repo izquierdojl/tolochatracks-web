@@ -134,7 +134,7 @@ La web SHALL avisar cuando la sesión deje de ser válida, SHALL llevar a la pan
 
 ### Requirement: Navegación según la cuenta
 
-La web SHALL mostrar «Entrar» sin sesión y, con ella, un menú de usuario con el nombre, el correo, «Configuración» y «Cerrar sesión». El enlace a la gestión de cuentas SHALL estar en ese menú y mostrarse solo a administradores.
+La web SHALL mostrar «Entrar» sin sesión y, con ella, un menú de usuario con el nombre, el correo, «Registro», «Configuración» y «Cerrar sesión». El enlace a la gestión de cuentas SHALL estar en ese menú y mostrarse solo a administradores.
 
 #### Scenario: Persona sin permisos
 
@@ -150,6 +150,11 @@ La web SHALL mostrar «Entrar» sin sesión y, con ella, un menú de usuario con
 
 - **WHEN** un administrador usa la web con 360 píxeles de ancho
 - **THEN** alcanza todos los enlaces y acciones, también los del menú de usuario, sin desplazamiento horizontal
+
+#### Scenario: Enlace «Registro»
+
+- **WHEN** una persona abre el menú de usuario y elige «Registro»
+- **THEN** ve la página con la actividad de su cuenta
 
 ### Requirement: Pantalla de acceso
 

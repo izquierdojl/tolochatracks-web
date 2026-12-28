@@ -1,4 +1,5 @@
 // Reconoce el formato por el contenido y decodifica el texto.
+import { cleanName, length } from "../tags/names.ts";
 import { unreadableFile, unsupportedFile } from "./errors.ts";
 import { parseGpx } from "./gpx.ts";
 import { parseJson } from "./json.ts";
@@ -32,6 +33,26 @@ function firstCharacter(file: Buffer, mark: string | undefined): string | undefi
     if (![0x20, 0x09, 0x0a, 0x0d].includes(code)) return String.fromCharCode(code);
   }
   return undefined;
+}
+
+export const MAX_FILE_NAME_LENGTH = 255;
+
+/** La cabecera llega codificada con `encodeURIComponent`; si no vale, se ignora. */
+export function fileNameFromHeader(value: string | undefined): string | null {
+  if (!value) return null;
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(value);
+  } catch {
+    return null;
+  }
+  const cleaned = cleanName(decoded);
+  if (!cleaned) return null;
+  const cut =
+    length(cleaned) <= MAX_FILE_NAME_LENGTH
+      ? cleaned
+      : [...cleaned].slice(0, MAX_FILE_NAME_LENGTH).join("").trim();
+  return cut || null;
 }
 
 export function parseFile(file: Buffer): ParsedFile {

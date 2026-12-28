@@ -1,5 +1,8 @@
+import { SYSTEM_ACTOR } from "../activity/client.ts";
+import { record } from "../activity/record.ts";
 import { deleteAccountSessions } from "../auth/sessions.ts";
 import type { Database } from "../db/database.ts";
+import { withoutData } from "../db/without-data.ts";
 import { normalizeEmail } from "./fields.ts";
 import { hashPassword, temporaryExpiry, temporaryPassword } from "./password.ts";
 import { findByEmail, findById } from "./repository.ts";
@@ -34,8 +37,14 @@ export async function recoverAdmin(db: Database, email: string, now: Date): Prom
         .where("id", "=", account.id)
         .execute();
       await deleteAccountSessions(trx, account.id);
+      await record(trx, account.id, now, {
+        tipo: "acceso",
+        suceso: "clave_recuperada",
+        actor: SYSTEM_ACTOR,
+      });
       return true;
-    });
+    })
+    .catch(withoutData("recuperar el administrador"));
   return recovered ? { temporary } : administrators(db);
 }
 

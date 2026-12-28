@@ -6,7 +6,7 @@ Reglas del proyecto para personas y agentes. Responde en español. Si una petici
 
 TolochaTracks-web es una aplicación autoalojada, con API y web, para archivar, consultar y analizar rutas GPS. La usan varias personas con cuentas privadas: cada una ve solo sus rutas.
 
-Complementa a la app Android [TolochaTracks](https://github.com/izquierdojl/tolochatracks), que graba las rutas y las exporta en GPX y JSON. La web debe mostrar como mínimo lo que ya muestra la app. En el futuro la app sincronizará con esta API; esa sincronización todavía no está en el alcance.
+Complementa a la app Android [TolochaTracks](https://github.com/izquierdojl/tolochatracks), que graba las rutas y las exporta en GPX y JSON. La web debe mostrar como mínimo lo que ya muestra la app. La app ya envía rutas a `POST /importaciones` desde su versión 0.14.0; lo que no está en el alcance son las carpetas vigiladas, los tokens de API u otras formas nuevas de importar.
 
 El nombre viene de la sierra de Tolocha, en el Bajo Aragón. Los montes y los pinos inspiran la imagen.
 

@@ -138,6 +138,17 @@ La versión que añade las tarjetas, la página de «Configuración» y el avata
 
 Los avatares se guardan en la base de datos, así que la copia de seguridad los incluye. Si usas Nginx no hay que cambiar nada: un avatar no supera 128 KiB.
 
+### Registro de actividad
+
+La versión que añade el «Registro» crea dos tablas, `registro` y `registro_rutas`, vacías, sin cambiar las que había y sin variables nuevas. Haz antes una copia de seguridad. No se reconstruye la actividad anterior a la actualización.
+
+Cada cuenta tiene su propio registro, que solo ve su dueño o dueña; el administrador no ve registros ni rutas ajenas. No es el registro técnico del servidor. Guarda durante un año (365 días de 24 horas) las importaciones, desde la web o desde la app, los cambios de rutas, etiquetas, papelera y purga automática, los accesos, los cambios de seguridad y de preferencias de la cuenta, las acciones del administrador y las descargas.
+
+- **Datos personales:** el origen, la dirección IP y el navegador se anotan en los accesos, en el cambio de contraseña y al vaciar el registro. Las IP y los navegadores se conservan un año, también en las copias de seguridad. Restaurar una copia anterior recupera entradas o nombres que se hubieran borrado después.
+- **Rutas eliminadas definitivamente:** sus entradas anteriores pierden el nombre, las notas (de las que solo se anota que cambiaron, nunca su texto), las etiquetas y el nombre del archivo; conservan su fecha y su actividad.
+- **`TRUSTED_PROXIES`:** la IP anotada es la que ve la aplicación. Con un proxy de confianza declarado se usa la que envía en `X-Forwarded-For`; sin declararlo, se ignora esa cabecera y se guarda la dirección real de la conexión. Una configuración equivocada haría que todas las IP fueran las del proxy o que se pudieran falsear (ver [Proxy HTTPS](#proxy-https)).
+- **Conservación y vaciado:** las entradas caducadas se borran al arrancar y cada hora, también las de cuentas desactivadas. Al eliminar una cuenta se borran todas las suyas. Cada persona puede vaciar su registro; queda una entrada que indica que se ha vaciado.
+
 ## Papelera
 
 Una ruta borrada pasa a la papelera de su cuenta: deja de verse en el historial, el calendario, el detalle y las descargas, y se puede restaurar durante 30 días. Pasado ese plazo se elimina definitivamente, con sus puntos; la aplicación lo comprueba al arrancar y cada hora. También se puede eliminar antes desde la papelera. El administrador no ve las papeleras ajenas.
@@ -205,14 +216,16 @@ docker compose up -d --wait
 
 4. Levanta los servicios con `docker compose up -d --wait`.
 
-**Para volver a la versión anterior a la configuración y las tarjetas** hay que ejecutar el comando de reversión dos veces. **Se pierden los avatares y las vistas por defecto elegidas**.
+**Para volver a la versión anterior al registro de actividad** hay que ejecutar el comando de reversión dos veces. **Se pierde el registro y nada más**.
 
-**Para volver a la versión anterior al panel de estadísticas** hay que ejecutarlo dos veces, las mismas que antes: el panel no añadió migraciones.
+**Para volver a la versión anterior a la configuración y las tarjetas** hay que ejecutarlo cuatro veces: las dos anteriores y las dos de esas migraciones. **Se pierden los avatares y las vistas por defecto elegidas**.
 
-**Para volver a la versión anterior a la edición y la papelera** hay que ejecutarlo siete veces: las dos anteriores y cinco más. **Se pierden además las etiquetas, las notas y la marca de actividad corregida**, y **las rutas que estén en la papelera vuelven al historial**: si no las quieres recuperar, vacía antes la papelera de cada cuenta. Los nombres y las actividades que se hayan cambiado se conservan.
+**Para volver a la versión anterior al panel de estadísticas** hay que ejecutarlo cuatro veces, las mismas que antes: el panel no añadió migraciones.
 
-**Para volver a la versión anterior al historial** hay que ejecutarlo ocho veces: las siete anteriores y una más. Se pierden además las miniaturas.
+**Para volver a la versión anterior a la edición y la papelera** hay que ejecutarlo nueve veces: las cuatro anteriores y cinco más. **Se pierden además las etiquetas, las notas y la marca de actividad corregida**, y **las rutas que estén en la papelera vuelven al historial**: si no las quieres recuperar, vacía antes la papelera de cada cuenta. Los nombres y las actividades que se hayan cambiado se conservan.
 
-**Para volver a la versión anterior a la importación de rutas** hay que ejecutarlo once veces: las ocho anteriores y una por cada una de las tres tablas. **Se borran todas las rutas importadas**, con sus puntos y archivos originales; las cuentas se conservan.
+**Para volver a la versión anterior al historial** hay que ejecutarlo diez veces: las nueve anteriores y una más. Se pierden además las miniaturas.
 
-**Para volver a la 0.1.0** hay que ejecutarlo trece veces: las once anteriores y las dos de las cuentas. **Se borran además todas las cuentas y sesiones**. En los dos casos, haz antes la copia de seguridad.
+**Para volver a la versión anterior a la importación de rutas** hay que ejecutarlo trece veces: las diez anteriores y una por cada una de las tres tablas. **Se borran todas las rutas importadas**, con sus puntos y archivos originales; las cuentas se conservan.
+
+**Para volver a la 0.1.0** hay que ejecutarlo quince veces: las trece anteriores y las dos de las cuentas. **Se borran además todas las cuentas y sesiones**. En los dos casos, haz antes la copia de seguridad.

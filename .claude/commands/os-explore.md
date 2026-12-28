@@ -1,7 +1,7 @@
 ---
 description: Explorar y aclarar requisitos antes de proponer un cambio
 argument-hint: "[idea o problema]"
-model: opus
+model: sonnet
 allowed-tools:
   - Skill(openspec-apply-change)
   - Skill(openspec-archive-change)

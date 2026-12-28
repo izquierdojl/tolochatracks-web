@@ -19,15 +19,18 @@ models:
   low:
     claude: haiku
     opencode: claude-agent/haiku
+  writer:
+    claude: sonnet
+    opencode: opencode-go/deepseek-v4.1-flash
 
 # Modelo por defecto de la sesión en el proyecto ("" = no tocarlo)
 session: high
 
 # context: current = sesión actual (conversación) | clean = subagente sin historial
 phases:
-  explore: { model: high,   context: current }
+  explore: { model: medium, context: current }
   propose: { model: high,   context: current }
-  apply:   { model: medium, context: clean }
+  apply:   { model: writer, context: clean }
   verify:  { model: high,   context: clean }
   archive: { model: low,    context: current }
 

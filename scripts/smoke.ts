@@ -248,6 +248,17 @@ async function main() {
   const files = storedFiles(first.env);
   assert.ok(files.split("\n").length > 2, "El original debía ocupar varias partes");
 
+  step("El registro muestra la importación");
+  const registry = await send(first.url, passwords.chosen, "/registro?tipo=importacion");
+  assert.equal(registry.status, 200);
+  const { entradas } = (await registry.json()) as {
+    entradas: { tipo: string; ruta: { id: number } | null }[];
+  };
+  assert.ok(
+    entradas.some((entry) => entry.tipo === "importacion" && entry.ruta?.id === result.ruta.id),
+    "La importación no aparece en el registro",
+  );
+
   step("Listar la ruta y descargar su original");
   const listed = await send(first.url, passwords.chosen, "/rutas");
   assert.equal(listed.status, 200);

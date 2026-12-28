@@ -2,6 +2,7 @@
 import type { Server } from "node:http";
 import request from "supertest";
 import { hashPassword } from "../../src/accounts/password.ts";
+import { createBackground } from "../../src/activity/background.ts";
 import { type AppOptions, createApp } from "../../src/app.ts";
 import { createDatabase } from "../../src/db/database.ts";
 import { migrations } from "../../src/db/migrations/index.ts";
@@ -30,6 +31,7 @@ export async function testContext(options: Partial<AppOptions> = {}) {
   const db = createDatabase(temp.config.db);
   const { logger, lines } = memoryLogger();
   await migrateToLatest(db, migrations, logger);
+  const background = createBackground({ db, logger });
 
   let time = Date.parse("2026-05-01T08:00:00.000Z");
   const now = () => new Date(time);
@@ -40,6 +42,7 @@ export async function testContext(options: Partial<AppOptions> = {}) {
       checkDatabase: () => Promise.resolve(),
       logger,
       now,
+      background,
       ...options,
     });
   let app = build();
@@ -88,6 +91,8 @@ export async function testContext(options: Partial<AppOptions> = {}) {
     lines,
     logger,
     now,
+    background,
+    drain: () => background.drain(),
     seed,
     login,
     signIn,
@@ -100,6 +105,7 @@ export async function testContext(options: Partial<AppOptions> = {}) {
     advance: (ms: number) => void (time += ms),
     /** Aplicación nueva: olvida los intentos fallidos, como un reinicio. */
     async restart() {
+      await background.drain();
       server.close();
       app = build();
       server = await listen();
@@ -114,6 +120,7 @@ export async function testContext(options: Partial<AppOptions> = {}) {
       };
     },
     async close() {
+      await background.drain();
       server.closeAllConnections();
       server.close();
       await db.destroy();

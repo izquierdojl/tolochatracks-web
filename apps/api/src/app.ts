@@ -1,4 +1,5 @@
 import express, { type Express, Router } from "express";
+import { type ActivityBackground, createBackground } from "./activity/background.ts";
 import { AttemptLimiter } from "./auth/attempts.ts";
 import { readSessionId } from "./auth/cookie.ts";
 import { findSession } from "./auth/sessions.ts";
@@ -7,6 +8,7 @@ import { errorHandler, notFound } from "./errors.ts";
 import type { Logger } from "./logger.ts";
 import { accountRoutes } from "./routes/account.ts";
 import { accountsRoutes } from "./routes/accounts.ts";
+import { activityRoutes } from "./routes/activity.ts";
 import { registerRoutes, type RouteDefinition } from "./routes/define.ts";
 import { docsAssets, docsRoutes } from "./routes/docs.ts";
 import { downloadRoutes } from "./routes/downloads.ts";
@@ -31,6 +33,8 @@ export interface AppOptions {
   allowInsecureHttp?: boolean;
   /** Reloj de sesiones, temporales e intentos; los tests lo sustituyen. */
   now?: () => Date;
+  /** Entradas que no bloquean la operación; `start` la crea y la vacía al parar. */
+  background?: ActivityBackground;
   /** Operaciones añadidas a las propias; las usan los tests del contrato común. */
   extraRoutes?: RouteDefinition[];
 }
@@ -43,6 +47,8 @@ export function createApp(options: AppOptions): Express {
   const { db } = options;
   const now = options.now ?? (() => new Date());
   const limiter = new AttemptLimiter({ now });
+  const background =
+    options.background ?? createBackground({ db, logger: options.logger });
 
   const routes: RouteDefinition[] = [
     healthRoute({
@@ -51,15 +57,16 @@ export function createApp(options: AppOptions): Express {
       ...(options.healthTimeoutMs ? { timeoutMs: options.healthTimeoutMs } : {}),
     }),
     ...docsRoutes(options.version, () => routes),
-    ...sessionRoutes({ db, limiter, now }),
+    ...sessionRoutes({ db, limiter, now, background }),
     ...accountRoutes({ db, limiter, now }),
     ...accountsRoutes({ db, now }),
-    ...importRoutes({ db, now }),
+    ...importRoutes({ db, now, background }),
     ...trackRoutes({ db, now }),
     ...overviewRoutes({ db, now }),
-    ...downloadRoutes({ db }),
-    ...tagRoutesDefinitions({ db }),
+    ...downloadRoutes({ db, now, background }),
+    ...tagRoutesDefinitions({ db, now }),
     ...trashRoutes({ db, now }),
+    ...activityRoutes({ db, now }),
     ...(options.extraRoutes ?? []),
   ];
 
@@ -83,5 +90,6 @@ export function createApp(options: AppOptions): Express {
   // Para comprobar que toda operación publicada está documentada.
   app.locals.apiRouter = api;
   app.locals.routes = routes;
+  app.locals.background = background;
   return app;
 }

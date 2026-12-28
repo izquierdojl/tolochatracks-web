@@ -21,6 +21,11 @@ export interface ResponseSpec {
   contentType?: string | string[];
 }
 
+export interface HeaderSpec {
+  description: string;
+  required?: boolean;
+}
+
 interface Input {
   body: unknown;
   query: unknown;
@@ -37,6 +42,8 @@ interface BaseRoute {
   rawBody?: { limit: number };
   query?: z.ZodObject;
   params?: z.ZodObject;
+  /** Cabeceras admitidas, solo para documentarlas; no se validan. */
+  headers?: Record<string, HeaderSpec>;
   responses: Record<number, ResponseSpec>;
   /** Maneja contraseñas o sesiones: exige conexión cifrada y no se guarda en caché. */
   sensitive?: boolean;
@@ -54,6 +61,8 @@ export type PrivateRoute = BaseRoute & {
     req: Request,
     res: Response,
   ) => void | Promise<void>;
+  /** Ante cualquier error posterior a la guarda, también al leer el cuerpo. */
+  onError?: (error: unknown, identity: Identity, req: Request) => void | Promise<void>;
 };
 
 /** Una operación de la API. De esta definición salen la ruta y su documentación. */
@@ -117,20 +126,51 @@ export function registerRoutes(router: Router, routes: RouteDefinition[], guards
     const reader = route.rawBody
       ? express.raw({ type: () => true, limit: route.rawBody.limit, inflate: false })
       : json;
-    router[route.method](route.path, guard(route, guards), reader, async (req, res) => {
-      const input = {
-        params: route.params ? parse(route.params, req.params, "params") : undefined,
-        query: route.query ? parse(route.query, req.query, "query") : undefined,
-        body: route.rawBody
-          ? Buffer.isBuffer(req.body)
-            ? req.body
-            : Buffer.alloc(0)
-          : route.body
-            ? parse(route.body, req.body, "body")
-            : undefined,
-      };
-      if (route.access === "public") await route.handler(input, req, res);
-      else await route.handler({ ...input, identity: res.locals.identity as Identity }, req, res);
+    const onError = route.access === "public" ? undefined : route.onError;
+
+    async function notify(error: unknown, req: Request, res: Response): Promise<void> {
+      if (!onError) return;
+      try {
+        await onError(error, res.locals.identity as Identity, req);
+      } catch {
+        // Un fallo al avisar no debe sustituir al error original.
+      }
+    }
+
+    const readBody: RequestHandler = (req, res, next) => {
+      reader(req, res, (error?: unknown) => {
+        if (!error) {
+          next();
+          return;
+        }
+        void notify(error, req, res).finally(() => next(error));
+      });
+    };
+
+    router[route.method](route.path, guard(route, guards), readBody, async (req, res) => {
+      try {
+        const input = {
+          params: route.params ? parse(route.params, req.params, "params") : undefined,
+          query: route.query ? parse(route.query, req.query, "query") : undefined,
+          body: route.rawBody
+            ? Buffer.isBuffer(req.body)
+              ? req.body
+              : Buffer.alloc(0)
+            : route.body
+              ? parse(route.body, req.body, "body")
+              : undefined,
+        };
+        if (route.access === "public") await route.handler(input, req, res);
+        else
+          await route.handler(
+            { ...input, identity: res.locals.identity as Identity },
+            req,
+            res,
+          );
+      } catch (error) {
+        await notify(error, req, res);
+        throw error;
+      }
     });
   }
 }
