@@ -1,9 +1,13 @@
 // Importa un archivo en una cuenta: todo o nada.
+import type { Actor } from "../activity/client.ts";
+import { type Change, routeChanges } from "../activity/changes.ts";
+import type { RouteActivityRow } from "../activity/events.ts";
+import { record } from "../activity/record.ts";
 import type { Summary } from "../calculations/statistics.ts";
 import { type Activity, millis } from "../calculations/types.ts";
 import type { Database } from "../db/database.ts";
 import { AppError } from "../errors.ts";
-import { fillRouteTags } from "../tags/tags.ts";
+import { fillRouteTags, routeTags } from "../tags/tags.ts";
 import { activityColumns, derive } from "../tracks/derived.ts";
 import { withAccountLock } from "../tracks/lock.ts";
 import { routeNotFound, trashedRoutes, visibleRoutes } from "../tracks/scope.ts";
@@ -202,15 +206,58 @@ interface Context {
   origin: Origin;
   write: Writer;
   now: Date;
+  changes: Map<number, Change[]>;
+}
+
+async function routeState(trx: Database, accountId: number, id: number) {
+  const row = await trx
+    .selectFrom("rutas")
+    .select(["nombre", "actividad", "notas"])
+    .where("id", "=", id)
+    .where("cuenta_id", "=", accountId)
+    .executeTakeFirst();
+  if (!row) return undefined;
+  const tags = await routeTags(trx, accountId, id);
+  return {
+    state: {
+      nombre: row.nombre,
+      actividad: row.actividad,
+      etiquetas: tags.map((tag) => tag.nombre),
+    },
+    notas: row.notas,
+  };
+}
+
+/** Reemplaza y guarda los cambios del antes y el después para la entrada. */
+async function replaceWithChanges(
+  context: Context,
+  target: StoredRoute,
+  prepared: Prepared,
+  index: number,
+): Promise<RouteView> {
+  const before = await routeState(context.trx, context.accountId, target.id);
+  const ruta = await context.write.replace(target, prepared);
+  const after = await routeState(context.trx, context.accountId, target.id);
+  if (before && after) {
+    const cambios = routeChanges(
+      before.state,
+      after.state,
+      before.notas !== after.notas,
+    );
+    if (cambios.length) context.changes.set(index, cambios);
+    else context.changes.delete(index);
+  }
+  return ruta;
 }
 
 /** Importación normal de una ruta: nueva, repetida, borrada o JSON que sustituye a su GPX. */
 async function importRoute(
-  { trx, accountId, origin, write, now }: Context,
+  context: Context,
   index: number,
   parsed: ParsedRoute,
   prepared: Prepared,
 ): Promise<Result> {
+  const { trx, accountId, origin, now } = context;
   const { data } = prepared;
   const avisos = discardedNotices(parsed.discarded);
   const visible = () => visibleRoutes(trx, accountId);
@@ -222,7 +269,7 @@ async function importRoute(
     if (deleted) return inTrash(index, parsed, deleted);
     const fromGpx = await findByExtremes(visible(), data, "gpx");
     if (fromGpx) {
-      const ruta = await write.replace(fromGpx, prepared);
+      const ruta = await replaceWithChanges(context, fromGpx, prepared, index);
       return result(index, parsed, {
         estado: "reemplazada",
         nombre: fromGpx.nombre ?? parsed.name,
@@ -238,7 +285,11 @@ async function importRoute(
     const deleted = await findByExtremes(trashed(), data);
     if (deleted) return inTrash(index, parsed, deleted);
   }
-  return result(index, parsed, { estado: "importada", ruta: await write.insert(prepared), avisos });
+  return result(index, parsed, {
+    estado: "importada",
+    ruta: await context.write.insert(prepared),
+    avisos,
+  });
 }
 
 /** Otra ruta, visible o borrada, que ya tenga ese identificador de la app. */
@@ -265,7 +316,7 @@ async function replaceRoute(
   prepared: (Prepared | undefined)[],
   id: number,
 ): Promise<Result[]> {
-  const { trx, accountId, origin, write } = context;
+  const { trx, accountId, origin } = context;
   const target = await findRoute(visibleRoutes(trx, accountId), id);
   if (!target) throw routeNotFound();
   const results: Result[] = [];
@@ -281,7 +332,7 @@ async function replaceRoute(
       result(index, parsed, {
         estado: "reemplazada",
         nombre: target.nombre ?? parsed.name,
-        ruta: await write.replace(target, route),
+        ruta: await replaceWithChanges(context, target, route, index),
         avisos: discardedNotices(parsed.discarded),
       }),
     );
@@ -319,12 +370,29 @@ async function restoreRoute(
       const same = await findAnyByAppId(context, data.appId!);
       if (same && same.id !== id) continue;
     }
+    const before = updates ? await routeState(trx, accountId, id) : undefined;
     await restoreRoutes(trx, accountId, [id], now);
+    let ruta: RouteView;
+    if (updates) {
+      ruta = await write.replace(target, route);
+      const after = await routeState(trx, accountId, id);
+      if (before && after) {
+        const cambios = routeChanges(
+          before.state,
+          after.state,
+          before.notas !== after.notas,
+        );
+        if (cambios.length) context.changes.set(index, cambios);
+        else context.changes.delete(index);
+      }
+    } else {
+      ruta = storedView(target);
+    }
     return [
       result(index, parsed, {
         estado: "restaurada",
         nombre: target.nombre ?? parsed.name,
-        ruta: updates ? await write.replace(target, route) : storedView(target),
+        ruta,
         avisos: updates ? [REPLACED_GPX, ...discardedNotices(parsed.discarded)] : [],
       }),
     ];
@@ -338,34 +406,93 @@ export interface Target {
   restore?: number | undefined;
 }
 
+export interface ImportOptions extends Target {
+  actor: Actor;
+  archivo?: string | null;
+}
+
+function recordRows(
+  results: Result[],
+  changes: Map<number, Change[]>,
+): RouteActivityRow[] {
+  return results.map((item): RouteActivityRow => {
+    const cambios = changes.get(item.indice) ?? [];
+    if (item.ruta) {
+      return {
+        rutaId: item.ruta.id,
+        inicio: new Date(item.ruta.inicio),
+        actividad: item.ruta.actividad,
+        resultado: item.estado,
+        nombre: item.nombre,
+        datos: { cambios, motivo: item.motivo, avisos: item.avisos },
+      };
+    }
+    return {
+      rutaId: null,
+      inicio: null,
+      actividad: null,
+      resultado: item.estado,
+      nombre: item.nombre,
+      datos: { cambios, motivo: item.motivo, avisos: item.avisos },
+    };
+  });
+}
+
 export async function importFile(
   db: Database,
   accountId: number,
   content: Buffer,
   now: Date,
-  { replace, restore }: Target = {},
+  {
+    replace,
+    restore,
+    actor,
+    archivo = null,
+  }: ImportOptions,
 ): Promise<ImportResponse> {
   // Todo lo que no necesita la base de datos va antes de la transacción.
   const { origin, routes } = parseFile(content);
   const prepared: (Prepared | undefined)[] = [];
   for (const route of routes) prepared.push(await prepare(route));
   const file = await pack(content);
+  const suceso = restore !== undefined ? "restaurar" : replace !== undefined ? "reemplazar" : "importar";
 
   // Las escrituras de una cuenta van de una en una: no hay duplicados.
   const resultados = await withAccountLock(db, accountId, async (trx) => {
     // Sin esto, el identificador de una caducada impediría importarla como nueva.
     await destroyExpired(trx, accountId, now);
     const write = writer(trx, accountId, origin, file, now);
-    const context: Context = { trx, accountId, origin, write, now };
-    if (restore !== undefined) return restoreRoute(context, routes, prepared, restore);
-    if (replace !== undefined) return replaceRoute(context, routes, prepared, replace);
-    const results: Result[] = [];
-    for (const [index, parsed] of routes.entries()) {
-      const route = prepared[index];
-      results.push(
-        route ? await importRoute(context, index, parsed, route) : result(index, parsed, {}),
-      );
+    const context: Context = {
+      trx,
+      accountId,
+      origin,
+      write,
+      now,
+      changes: new Map(),
+    };
+    let results: Result[];
+    if (restore !== undefined) {
+      results = await restoreRoute(context, routes, prepared, restore);
+    } else if (replace !== undefined) {
+      results = await replaceRoute(context, routes, prepared, replace);
+    } else {
+      results = [];
+      for (const [index, parsed] of routes.entries()) {
+        const route = prepared[index];
+        results.push(
+          route ? await importRoute(context, index, parsed, route) : result(index, parsed, {}),
+        );
+      }
     }
+    await record(trx, accountId, now, {
+      tipo: "importacion",
+      suceso,
+      actor,
+      error: results.some((item) => item.estado === "rechazada"),
+      archivo,
+      datos: { formato: origin },
+      rutas: recordRows(results, context.changes),
+    });
     return results;
   });
   return { formato: origin, resultados };

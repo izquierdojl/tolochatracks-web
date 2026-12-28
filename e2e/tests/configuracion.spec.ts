@@ -223,6 +223,12 @@ test.describe("Menú de usuario", () => {
     await page.keyboard.press("Enter");
     await expect(menu).toHaveAttribute("aria-expanded", "true");
     await page.keyboard.press("Tab");
+    await expect(banner(page).getByRole("link", { name: "Registro" })).toBeFocused();
+    await expect(banner(page).getByRole("link", { name: "Registro" })).not.toHaveCSS(
+      "outline-style",
+      "none",
+    );
+    await page.keyboard.press("Tab");
     await expect(settingsLink(page)).toBeFocused();
     await expect(settingsLink(page)).not.toHaveCSS("outline-style", "none");
     await page.keyboard.press("Tab");
@@ -248,7 +254,7 @@ test.describe("Menú de usuario", () => {
     await userMenu(page).click();
 
     await expect(logoutButton(page)).toBeVisible();
-    await expect(banner(page).getByRole("link", { name: /Configuración|Cuentas/ })).toHaveCount(0);
+    await expect(banner(page).getByRole("link", { name: /Registro|Configuración|Cuentas/ })).toHaveCount(0);
     expect(avatars).toEqual([]);
     await logoutButton(page).click();
     await expect(h1(page)).toHaveText(WELCOME);

@@ -1,5 +1,6 @@
 import type { Server } from "node:http";
 import { createFirstAdmin } from "./accounts/first-admin.ts";
+import { createBackground } from "./activity/background.ts";
 import { createApp } from "./app.ts";
 import type { Config } from "./config.ts";
 import { createDatabase, pingDatabase } from "./db/database.ts";
@@ -41,6 +42,7 @@ export async function start(
     signal?.throwIfAborted();
 
     const now = () => new Date();
+    const background = createBackground({ db, logger });
     const app = createApp({
       version: VERSION,
       db,
@@ -50,6 +52,7 @@ export async function start(
       checkDatabase: () => pingDatabase(db),
       logger,
       staticDir: config.staticDir,
+      background,
     });
     const server = await new Promise<Server>((resolve, reject) => {
       const listening = app.listen(config.port, config.host, (error) => {
@@ -69,6 +72,7 @@ export async function start(
           server,
           async () => {
             await purged;
+            await background.drain();
             await db.destroy();
           },
           logger,

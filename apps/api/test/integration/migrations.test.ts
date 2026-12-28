@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { sql } from "kysely";
 import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -193,6 +194,28 @@ describe("Migraciones reversibles", () => {
     expect(await applied()).toEqual(names);
   });
 
+  it("La guía de vuelta atrás coincide con las migraciones registradas", () => {
+    const guide = readFileSync(
+      new URL("../../../../docs/instalacion.md", import.meta.url),
+      "utf8",
+    );
+    expect(Object.keys(realMigrations)).toHaveLength(15);
+    const steps: [string, string][] = [
+      ["registro de actividad** hay que ejecutar el comando de reversión", "dos veces"],
+      ["configuración y las tarjetas** hay que ejecutarlo", "cuatro veces"],
+      ["panel de estadísticas** hay que ejecutarlo", "cuatro veces"],
+      ["edición y la papelera** hay que ejecutarlo", "nueve veces"],
+      ["historial** hay que ejecutarlo", "diez veces"],
+      ["importación de rutas** hay que ejecutarlo", "trece veces"],
+      ["la 0.1.0** hay que ejecutarlo", "quince veces"],
+    ];
+    for (const [start, count] of steps) {
+      const at = guide.indexOf(start);
+      expect(at, start).toBeGreaterThanOrEqual(0);
+      expect(guide.slice(at, at + start.length + count.length + 2), start).toContain(count);
+    }
+  });
+
   it("Nada que revertir: no modifica nada e informa de ello", async () => {
     const { logger, lines } = memoryLogger();
 
@@ -237,6 +260,8 @@ describe("Migraciones de cuentas, sesiones y rutas", () => {
         "etiquetas",
         "rutas_etiquetas",
         "avatares",
+        "registro",
+        "registro_rutas",
       ]),
     );
 
@@ -313,7 +338,8 @@ describe("Migraciones de cuentas, sesiones y rutas", () => {
 
   it("Los avatares se crean y se borran sin tocar las cuentas", async () => {
     const { logger } = memoryLogger();
-    await migrateToLatest(db, realMigrations, logger);
+    const avatars = upTo((name) => name <= "0013_crear_avatares");
+    await migrateToLatest(db, avatars, logger);
     await storeRoute();
     const accounts = async () => (await sql<object>`SELECT * FROM cuentas`.execute(db)).rows;
     const stored = await accounts();
@@ -322,10 +348,23 @@ describe("Migraciones de cuentas, sesiones y rutas", () => {
       db,
     );
 
-    expect(await revertLast(db, realMigrations)).toBe("0013_crear_avatares");
+    expect(await revertLast(db, avatars)).toBe("0013_crear_avatares");
     expect(await accounts()).toEqual(stored);
-    await migrateToLatest(db, realMigrations, logger);
+    await migrateToLatest(db, avatars, logger);
     expect(await schema()).toEqual(first);
+  });
+
+  it("Registro inicial: con rutas ya guardadas, al actualizar el registro queda vacío", async () => {
+    const { logger } = memoryLogger();
+    await migrateToLatest(db, upTo((name) => name < "0014"), logger);
+    await storeRoute();
+    const routes = (await sql<object>`SELECT * FROM rutas`.execute(db)).rows;
+
+    await migrateToLatest(db, realMigrations, logger);
+
+    expect((await sql`SELECT * FROM registro`.execute(db)).rows).toEqual([]);
+    expect((await sql`SELECT * FROM registro_rutas`.execute(db)).rows).toEqual([]);
+    expect((await sql<object>`SELECT * FROM rutas`.execute(db)).rows).toEqual(routes);
   });
 
   it("La clave de las etiquetas iguala mayúsculas y distingue acentos", async () => {

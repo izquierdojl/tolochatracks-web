@@ -1,9 +1,17 @@
 import { z } from "zod";
+import { actorOf } from "../activity/client.ts";
+import type { Actor } from "../activity/client.ts";
 import type { Database } from "../db/database.ts";
 import { withoutData } from "../db/without-data.ts";
 import { decodeCursor } from "../tracks/list.ts";
 import { withAccountLock } from "../tracks/lock.ts";
-import { destroyOne, emptyTrash, listTrash, restoreRoutes, sendToTrash } from "../tracks/trash.ts";
+import {
+  destroyOne,
+  emptyTrash,
+  listTrash,
+  restoreRoutesRecorded,
+  sendToTrash,
+} from "../tracks/trash.ts";
 import type { RouteDefinition } from "./define.ts";
 import { cursor, routeIds, routeParams } from "./fields.ts";
 import { listedRoute } from "./tracks.ts";
@@ -29,7 +37,7 @@ export function trashRoutes({ db, now }: { db: Database; now: () => Date }): Rou
     path: string,
     summary: string,
     action: string,
-    apply: (trx: Database, accountId: number, ids: number[], now: Date) => Promise<void>,
+    apply: (trx: Database, accountId: number, ids: number[], now: Date, actor: Actor) => Promise<void>,
   ): RouteDefinition => ({
     method: "post",
     path,
@@ -37,12 +45,12 @@ export function trashRoutes({ db, now }: { db: Database; now: () => Date }): Rou
     access: "account",
     body: batch,
     responses: { 204: { description: "Hecho" } },
-    handler: async ({ body, identity }, _req, res) => {
+    handler: async ({ body, identity }, req, res) => {
       const { rutas } = body as z.infer<typeof batch>;
       const accountId = identity.account.id;
-      await withAccountLock(db, accountId, (trx) => apply(trx, accountId, rutas, now())).catch(
-        withoutData(action),
-      );
+      await withAccountLock(db, accountId, (trx) =>
+        apply(trx, accountId, rutas, now(), actorOf(req)),
+      ).catch(withoutData(action));
       res.status(204).end();
     },
   });
@@ -67,7 +75,12 @@ export function trashRoutes({ db, now }: { db: Database; now: () => Date }): Rou
         res.json(await listTrash(db, identity.account.id, now(), from));
       },
     },
-    move("/papelera/restaurar", "Restaurar rutas de la papelera", "restaurar", restoreRoutes),
+    move(
+      "/papelera/restaurar",
+      "Restaurar rutas de la papelera",
+      "restaurar",
+      restoreRoutesRecorded,
+    ),
     {
       method: "delete",
       path: "/papelera/:id",
@@ -75,12 +88,12 @@ export function trashRoutes({ db, now }: { db: Database; now: () => Date }): Rou
       access: "account",
       params: routeParams,
       responses: { 204: { description: "Ruta eliminada" } },
-      handler: async ({ params, identity }, _req, res) => {
+      handler: async ({ params, identity }, req, res) => {
         const { id } = params as z.infer<typeof routeParams>;
         const accountId = identity.account.id;
-        await withAccountLock(db, accountId, (trx) => destroyOne(trx, accountId, id, now())).catch(
-          withoutData("eliminar la ruta"),
-        );
+        await withAccountLock(db, accountId, (trx) =>
+          destroyOne(trx, accountId, id, now(), actorOf(req)),
+        ).catch(withoutData("eliminar la ruta"));
         res.status(204).end();
       },
     },
@@ -95,10 +108,10 @@ export function trashRoutes({ db, now }: { db: Database; now: () => Date }): Rou
           schema: z.object({ rutas: z.number().int() }),
         },
       },
-      handler: async ({ identity }, _req, res) => {
+      handler: async ({ identity }, req, res) => {
         const accountId = identity.account.id;
         const rutas = await withAccountLock(db, accountId, (trx) =>
-          emptyTrash(trx, accountId, now()),
+          emptyTrash(trx, accountId, now(), actorOf(req)),
         ).catch(withoutData("vaciar la papelera"));
         res.json({ rutas });
       },

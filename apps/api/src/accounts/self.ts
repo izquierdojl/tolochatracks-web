@@ -1,10 +1,14 @@
 import type { AttemptLimiter } from "../auth/attempts.ts";
 import { tooManyAttempts, unauthenticated } from "../auth/errors.ts";
 import { type Identity, newSessionId } from "../auth/sessions.ts";
+import type { Actor } from "../activity/client.ts";
+import { compareFields } from "../activity/changes.ts";
+import { record } from "../activity/record.ts";
 import type { Database } from "../db/database.ts";
 import { retryDeadlock } from "../db/deadlock.ts";
 import { AppError } from "../errors.ts";
 import type { RouteView } from "../db/schema.ts";
+import { withAccountLock } from "../tracks/lock.ts";
 import type { Account } from "./model.ts";
 import { hashPassword, normalizePassword, verifyPassword } from "./password.ts";
 import { passwordProblem } from "./password-rules.ts";
@@ -30,6 +34,8 @@ export async function changePassword(
   { db, limiter }: { db: Database; limiter: AttemptLimiter },
   { account, sessionHash }: Identity,
   passwords: { current: string; next: string },
+  actor: Actor,
+  now: Date,
 ): Promise<string> {
   const key = `clave:${account.id}`;
   const attempt = limiter.reserve([{ key, limit: CURRENT_LIMIT }]);
@@ -65,6 +71,11 @@ export async function changePassword(
         .where("id_hash", "=", sessionHash)
         .executeTakeFirst();
       if (!kept.numUpdatedRows) throw unauthenticated();
+      await record(trx, account.id, now, {
+        tipo: "acceso",
+        suceso: "clave_cambiada",
+        actor,
+      });
     }),
   );
   return session.id;
@@ -78,16 +89,41 @@ export async function updateProfile(
     zonaHoraria?: string | undefined;
     vistaRutas?: RouteView | undefined;
   },
+  actor: Actor,
+  now: Date,
 ): Promise<Account> {
   const values = {
     ...(changes.nombre === undefined ? {} : { nombre: changes.nombre }),
     ...(changes.zonaHoraria === undefined ? {} : { zona_horaria: changes.zonaHoraria }),
     ...(changes.vistaRutas === undefined ? {} : { vista_rutas: changes.vistaRutas }),
   };
-  if (Object.keys(values).length) {
-    await db.updateTable("cuentas").set(values).where("id", "=", account.id).execute();
-  }
-  const updated = await findById(db, account.id);
-  if (!updated) throw unauthenticated();
-  return updated;
+  return withAccountLock(db, account.id, async (trx) => {
+    const current = await findById(trx, account.id, true);
+    if (!current) throw unauthenticated();
+    const before = {
+      nombre: current.name,
+      zonaHoraria: current.timeZone,
+      vistaRutas: current.routeView,
+    };
+    const after = {
+      nombre: changes.nombre ?? current.name,
+      zonaHoraria: changes.zonaHoraria ?? current.timeZone,
+      vistaRutas: changes.vistaRutas ?? current.routeView,
+    };
+    const cambios = compareFields(before, after);
+    if (Object.keys(values).length) {
+      await trx.updateTable("cuentas").set(values).where("id", "=", account.id).execute();
+    }
+    if (cambios.length) {
+      await record(trx, account.id, now, {
+        tipo: "cuenta",
+        suceso: "datos",
+        actor,
+        datos: { cambios },
+      });
+    }
+    const updated = await findById(trx, account.id);
+    if (!updated) throw unauthenticated();
+    return updated;
+  });
 }

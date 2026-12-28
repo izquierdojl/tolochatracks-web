@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { actorOf } from "../activity/client.ts";
 import type { Sample } from "../calculations/series.ts";
 import { DISTANCE_STEPS, TIME_STEPS } from "../calculations/splits.ts";
 import { ACTIVITIES, millis } from "../calculations/types.ts";
@@ -296,13 +297,18 @@ export function trackRoutes({ db, now }: { db: Database; now: () => Date }): Rou
       params: routeParams,
       body: editBody,
       responses: { 200: { description: "Los datos tras el cambio", schema: editResponse } },
-      handler: async ({ params, body, identity }, _req, res) => {
+      handler: async ({ params, body, identity }, req, res) => {
         const { id } = params as z.infer<typeof routeParams>;
         const changes = body as z.infer<typeof editBody>;
         res.json(
-          await editRoute(db, identity.account.id, id, changes).catch(
-            withoutData("guardar la ruta"),
-          ),
+          await editRoute(
+            db,
+            identity.account.id,
+            id,
+            changes,
+            actorOf(req),
+            now(),
+          ).catch(withoutData("guardar la ruta")),
         );
       },
     },

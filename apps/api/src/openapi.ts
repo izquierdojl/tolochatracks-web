@@ -25,7 +25,14 @@ function parameters(route: RouteDefinition): JsonObject[] {
     required: true,
     schema: properties[match[1]!] ?? { type: "string" },
   }));
-  if (!route.query) return inPath;
+  const headers = Object.entries(route.headers ?? {}).map(([name, spec]) => ({
+    name,
+    in: "header",
+    required: spec.required ?? false,
+    description: spec.description,
+    schema: { type: "string" },
+  }));
+  if (!route.query) return [...inPath, ...headers];
 
   const query = jsonSchema(route.query, "input") as {
     properties?: Record<string, JsonObject>;
@@ -39,6 +46,7 @@ function parameters(route: RouteDefinition): JsonObject[] {
       required: query.required?.includes(name) ?? false,
       schema,
     })),
+    ...headers,
   ];
 }
 

@@ -219,7 +219,7 @@ describe("Privacidad del avatar y de la vista", () => {
       temporary: true,
       expiresAt: new Date(t.now().getTime() + 7 * DAY),
     });
-    await saveAvatar(t.db, temporaryId, second, t.now());
+    await saveAvatar(t.db, temporaryId, second, t.now(), { origen: "web" });
     const before = await stored();
     const temporary = await t.signIn("nueva@example.org");
 
@@ -259,7 +259,7 @@ describe("Privacidad del avatar y de la vista", () => {
   it("responde 401 si la cuenta se elimina durante el envío, sin guardar nada", async () => {
     await t.db.deleteFrom("cuentas").where("id", "=", id).execute();
 
-    await expect(saveAvatar(t.db, id, first, t.now())).rejects.toMatchObject({
+    await expect(saveAvatar(t.db, id, first, t.now(), { origen: "web" })).rejects.toMatchObject({
       status: 401,
       code: "UNAUTHENTICATED",
     });

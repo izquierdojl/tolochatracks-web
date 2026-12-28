@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { actorOf } from "../activity/client.ts";
 import type { Database } from "../db/database.ts";
 import { withoutData } from "../db/without-data.ts";
 import { MAX_ROUTE_TAGS } from "../tags/names.ts";
@@ -27,7 +28,13 @@ const list = z.object({
   etiquetas: z.array(tagView.extend({ rutas: z.number().int() })),
 });
 
-export function tagRoutesDefinitions({ db }: { db: Database }): RouteDefinition[] {
+export function tagRoutesDefinitions({
+  db,
+  now,
+}: {
+  db: Database;
+  now: () => Date;
+}): RouteDefinition[] {
   return [
     {
       method: "post",
@@ -36,11 +43,11 @@ export function tagRoutesDefinitions({ db }: { db: Database }): RouteDefinition[
       access: "account",
       body: batch,
       responses: { 204: { description: "Etiquetas cambiadas" } },
-      handler: async ({ body, identity }, _req, res) => {
+      handler: async ({ body, identity }, req, res) => {
         const { rutas, anadir = [], quitar = [] } = body as z.infer<typeof batch>;
         const accountId = identity.account.id;
         await withAccountLock(db, accountId, (trx) =>
-          tagRoutes(trx, accountId, rutas, anadir, quitar),
+          tagRoutes(trx, accountId, rutas, anadir, quitar, actorOf(req), now()),
         ).catch(withoutData("etiquetar las rutas"));
         res.status(204).end();
       },
@@ -63,12 +70,12 @@ export function tagRoutesDefinitions({ db }: { db: Database }): RouteDefinition[
       params: routeParams,
       body: rename,
       responses: { 200: { description: "La etiqueta que queda", schema: tagView } },
-      handler: async ({ params, body, identity }, _req, res) => {
+      handler: async ({ params, body, identity }, req, res) => {
         const { id } = params as z.infer<typeof routeParams>;
         const { nombre, unir = false } = body as z.infer<typeof rename>;
         const accountId = identity.account.id;
         const tag = await withAccountLock(db, accountId, (trx) =>
-          renameTag(trx, accountId, id, nombre, unir),
+          renameTag(trx, accountId, id, nombre, unir, actorOf(req), now()),
         ).catch(withoutData("renombrar la etiqueta"));
         res.json(tag);
       },
@@ -80,12 +87,12 @@ export function tagRoutesDefinitions({ db }: { db: Database }): RouteDefinition[
       access: "account",
       params: routeParams,
       responses: { 204: { description: "Etiqueta eliminada" } },
-      handler: async ({ params, identity }, _req, res) => {
+      handler: async ({ params, identity }, req, res) => {
         const { id } = params as z.infer<typeof routeParams>;
         const accountId = identity.account.id;
-        await withAccountLock(db, accountId, (trx) => deleteTag(trx, accountId, id)).catch(
-          withoutData("eliminar la etiqueta"),
-        );
+        await withAccountLock(db, accountId, (trx) =>
+          deleteTag(trx, accountId, id, actorOf(req), now()),
+        ).catch(withoutData("eliminar la etiqueta"));
         res.status(204).end();
       },
     },

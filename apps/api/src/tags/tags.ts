@@ -1,5 +1,8 @@
 // Las etiquetas de una cuenta. Las escrituras, siempre con la cuenta bloqueada.
 // Si dos nombres son la misma etiqueta lo decide MariaDB, con su clave única.
+import type { Actor } from "../activity/client.ts";
+import { compareFields, type Change } from "../activity/changes.ts";
+import { record } from "../activity/record.ts";
 import type { Database } from "../db/database.ts";
 import { AppError } from "../errors.ts";
 import { requireAll, visibleRoutes } from "../tracks/scope.ts";
@@ -128,6 +131,9 @@ export async function listTags(db: Database, accountId: number) {
   return rows.map((row) => ({ id: row.id, nombre: row.nombre, rutas: Number(row.rutas) }));
 }
 
+const namesOf = (map: Map<number, Tag[]>, id: number) =>
+  (map.get(id) ?? []).map((tag) => tag.nombre);
+
 /** Añade y quita en un lote, sin tocar las demás etiquetas de cada ruta. */
 export async function tagRoutes(
   trx: Database,
@@ -135,8 +141,11 @@ export async function tagRoutes(
   ids: number[],
   add: string[],
   remove: number[],
+  actor: Actor,
+  now: Date,
 ): Promise<void> {
   await requireAll(visibleRoutes(trx, accountId), ids);
+  const before = await tagsOfRoutes(trx, accountId, ids);
   if (remove.length) {
     const own = await trx
       .selectFrom("etiquetas")
@@ -162,6 +171,53 @@ export async function tagRoutes(
     .limit(1)
     .executeTakeFirst();
   if (over) throw tooManyTags();
+
+  const after = await tagsOfRoutes(trx, accountId, ids);
+  const changed: { id: number; antes: string[]; despues: string[]; cambios: Change[] }[] = [];
+  for (const id of ids) {
+    const antes = namesOf(before, id);
+    const despues = namesOf(after, id);
+    const cambios = compareFields({ etiquetas: antes }, { etiquetas: despues });
+    if (cambios.length) changed.push({ id, antes, despues, cambios });
+  }
+  if (!changed.length) return;
+
+  const added: string[] = [];
+  const removed: string[] = [];
+  for (const route of changed) {
+    for (const name of route.despues) {
+      if (!route.antes.includes(name) && !added.includes(name)) added.push(name);
+    }
+    for (const name of route.antes) {
+      if (!route.despues.includes(name) && !removed.includes(name)) removed.push(name);
+    }
+  }
+  const changedIds = changed.map((route) => route.id);
+  const info = await visibleRoutes(trx, accountId)
+    .select(["id", "inicio", "actividad", "nombre"])
+    .where("id", "in", changedIds)
+    .execute();
+  const byId = new Map(info.map((row) => [row.id, row]));
+  await record(trx, accountId, now, {
+    tipo: "etiqueta",
+    suceso: "lote",
+    actor,
+    datos: { anadidas: added, quitadas: removed },
+    rutas: changed.flatMap((route) => {
+      const row = byId.get(route.id);
+      return row
+        ? [
+            {
+              rutaId: route.id,
+              inicio: row.inicio,
+              actividad: row.actividad,
+              nombre: row.nombre,
+              datos: { cambios: route.cambios },
+            },
+          ]
+        : [];
+    }),
+  });
 }
 
 async function ownTag(db: Database, accountId: number, id: number): Promise<Tag> {
@@ -175,6 +231,15 @@ async function ownTag(db: Database, accountId: number, id: number): Promise<Tag>
   return tag;
 }
 
+async function routesWithTag(trx: Database, id: number): Promise<number> {
+  const row = await trx
+    .selectFrom("rutas_etiquetas")
+    .select((eb) => eb.fn.countAll().as("total"))
+    .where("etiqueta_id", "=", id)
+    .executeTakeFirstOrThrow();
+  return Number(row.total);
+}
+
 /**
  * Renombra o, si otra etiqueta ya se llama así y se ha confirmado, las une: queda
  * la que tenía ese nombre. Devuelve la que queda.
@@ -185,16 +250,28 @@ export async function renameTag(
   id: number,
   name: string,
   merge: boolean,
+  actor: Actor,
+  now: Date,
 ): Promise<Tag> {
-  await ownTag(trx, accountId, id);
+  const current = await ownTag(trx, accountId, id);
   const other = await byName(trx, accountId, name);
   if (!other || other.id === id) {
-    await trx.updateTable("etiquetas").set({ nombre: name }).where("id", "=", id).execute();
+    if (current.nombre !== name) {
+      const rutas = await routesWithTag(trx, id);
+      await trx.updateTable("etiquetas").set({ nombre: name }).where("id", "=", id).execute();
+      await record(trx, accountId, now, {
+        tipo: "etiqueta",
+        suceso: "renombrada",
+        actor,
+        datos: { antes: current.nombre, despues: name, rutas },
+      });
+    }
     return { id, nombre: name };
   }
   if (!merge) {
     throw new AppError(409, "TAG_EXISTS", "Ya tienes una etiqueta con ese nombre");
   }
+  const rutas = await routesWithTag(trx, id);
   const routes = await trx
     .selectFrom("rutas_etiquetas")
     .select("ruta_id")
@@ -206,10 +283,29 @@ export async function renameTag(
     [other.id],
   );
   await trx.deleteFrom("etiquetas").where("id", "=", id).execute();
+  await record(trx, accountId, now, {
+    tipo: "etiqueta",
+    suceso: "unida",
+    actor,
+    datos: { antes: current.nombre, despues: other.nombre, rutas },
+  });
   return other;
 }
 
-export async function deleteTag(trx: Database, accountId: number, id: number): Promise<void> {
-  await ownTag(trx, accountId, id);
+export async function deleteTag(
+  trx: Database,
+  accountId: number,
+  id: number,
+  actor: Actor,
+  now: Date,
+): Promise<void> {
+  const current = await ownTag(trx, accountId, id);
+  const rutas = await routesWithTag(trx, id);
   await trx.deleteFrom("etiquetas").where("id", "=", id).execute();
+  await record(trx, accountId, now, {
+    tipo: "etiqueta",
+    suceso: "eliminada",
+    actor,
+    datos: { antes: current.nombre, rutas },
+  });
 }

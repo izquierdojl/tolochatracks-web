@@ -1,3 +1,6 @@
+import { ADMIN_ACTOR, type Actor } from "../activity/client.ts";
+import { compareFields } from "../activity/changes.ts";
+import { record } from "../activity/record.ts";
 import { forbidden } from "../auth/errors.ts";
 import { deleteAccountSessions } from "../auth/sessions.ts";
 import type { Database } from "../db/database.ts";
@@ -85,6 +88,8 @@ export async function updateAccount(
   actorId: number,
   id: number,
   changes: { correo?: string | undefined; rol?: Role | undefined; activa?: boolean | undefined },
+  requestActor: Actor,
+  now: Date,
 ): Promise<Account> {
   if (id === actorId && (changes.rol !== undefined || changes.activa !== undefined)) {
     throw ownAccount();
@@ -96,11 +101,46 @@ export async function updateAccount(
   };
   try {
     return await asAdmin(db, actorId, async (trx) => {
-      await target(trx, id);
+      const current = await target(trx, id);
+      const cambios = compareFields(
+        { correo: current.email, rol: current.role },
+        {
+          correo: changes.correo ?? current.email,
+          rol: changes.rol ?? current.role,
+        },
+      );
+      const activeChange =
+        changes.activa !== undefined && changes.activa !== current.active
+          ? changes.activa
+          : undefined;
       if (Object.keys(values).length) {
         await trx.updateTable("cuentas").set(values).where("id", "=", id).execute();
       }
       if (changes.activa === false) await deleteAccountSessions(trx, id);
+      if (cambios.length) {
+        // Si una administradora cambia su propio correo, cuenta como cambio suyo.
+        const actor = id === actorId ? requestActor : ADMIN_ACTOR;
+        await record(trx, id, now, {
+          tipo: "cuenta",
+          suceso: "datos",
+          actor,
+          datos: { cambios },
+        });
+      }
+      if (activeChange === false) {
+        await record(trx, id, now, {
+          tipo: "acceso",
+          suceso: "desactivada",
+          actor: ADMIN_ACTOR,
+        });
+      }
+      if (activeChange === true) {
+        await record(trx, id, now, {
+          tipo: "acceso",
+          suceso: "reactivada",
+          actor: ADMIN_ACTOR,
+        });
+      }
       return (await findById(trx, id))!;
     });
   } catch (error) {
@@ -126,6 +166,11 @@ export async function assignTemporaryPassword(
       .where("id", "=", id)
       .execute();
     await deleteAccountSessions(trx, id);
+    await record(trx, id, now, {
+      tipo: "acceso",
+      suceso: "clave_temporal",
+      actor: ADMIN_ACTOR,
+    });
   });
   return temporary;
 }
@@ -144,7 +189,7 @@ export async function deleteAccount(
         { field: "correo", message: "No coincide con el de la cuenta" },
       ]);
     }
-    // Las sesiones, las rutas y sus archivos se borran en cascada.
+    // Las sesiones, las rutas, sus archivos y el registro se borran en cascada.
     await trx.deleteFrom("cuentas").where("id", "=", id).execute();
   });
 }

@@ -25,6 +25,24 @@ describe("Cliente HTTP", () => {
     expect(timeout).toHaveBeenLastCalledWith(300_000);
   });
 
+  it("admite cabeceras propias y conserva el tipo del cuerpo", async () => {
+    const fetching = answer(200, "{}");
+    vi.stubGlobal("fetch", fetching);
+    const file = new Blob(["<gpx/>"]);
+
+    await api("/importaciones", {
+      method: "POST",
+      body: file,
+      headers: { "X-Nombre-Archivo": encodeURIComponent("Peñarroya.gpx") },
+    });
+
+    const [, options] = fetching.mock.calls[0]!;
+    expect(options!.headers).toEqual({
+      "Content-Type": "application/octet-stream",
+      "X-Nombre-Archivo": encodeURIComponent("Peñarroya.gpx"),
+    });
+  });
+
   it("los demás cuerpos van como JSON, con 30 segundos de plazo", async () => {
     const fetching = answer(200, "{}");
     vi.stubGlobal("fetch", fetching);

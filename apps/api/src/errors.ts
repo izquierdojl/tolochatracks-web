@@ -62,18 +62,27 @@ function fromRouter(error: unknown): AppError | undefined {
   return undefined;
 }
 
+export const internalError = () =>
+  new AppError(500, "INTERNAL_ERROR", "Error interno del servidor");
+
+/** Los errores que la aplicación ya sabe explicar, como AppError. */
+export function knownAppError(error: unknown): AppError | undefined {
+  if (error instanceof AppError) return error;
+  return fromBodyParser(error) ?? fromRouter(error);
+}
+
+/** Para anotar fallos fuera del controlador: un error inesperado es interno y genérico. */
+export const appErrorOf = (error: unknown): AppError => knownAppError(error) ?? internalError();
+
 export function errorHandler(logger: Logger): ErrorRequestHandler {
   return (error: unknown, _req, res, next) => {
     if (res.headersSent) {
       next(error);
       return;
     }
-    let appError =
-      error instanceof AppError ? error : (fromBodyParser(error) ?? fromRouter(error));
-    if (!appError) {
-      logger.error("Error inesperado", error);
-      appError = new AppError(500, "INTERNAL_ERROR", "Error interno del servidor");
-    }
+    const known = knownAppError(error);
+    const appError = known ?? internalError();
+    if (!known) logger.error("Error inesperado", error);
     const body: ErrorBody = {
       error: { code: appError.code, message: appError.message, details: appError.details },
     };

@@ -18,13 +18,17 @@ import { formatDateTime, formatDistance, formatDuration } from "../tracks/format
 const UPLOAD_TIMEOUT_MS = 5 * 60_000;
 
 const PARAMS = { replace: "reemplazar", restore: "restaurar" };
+const MAX_FILE_NAME_LENGTH = 255;
 
-const upload: Upload = (file, target) =>
-  api(`/importaciones${target ? `?${PARAMS[target.action]}=${target.route}` : ""}`, {
+const upload: Upload = (file, target) => {
+  const name = [...file.name].slice(0, MAX_FILE_NAME_LENGTH).join("");
+  return api(`/importaciones${target ? `?${PARAMS[target.action]}=${target.route}` : ""}`, {
     method: "POST",
     body: file,
     timeoutMs: UPLOAD_TIMEOUT_MS,
+    headers: { "X-Nombre-Archivo": encodeURIComponent(name) },
   });
+};
 
 const STATES = {
   importada: "Importada",

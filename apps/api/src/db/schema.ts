@@ -108,6 +108,41 @@ export interface AvatarsTable {
   guardado_en: Date;
 }
 
+export type ActivityType =
+  | "importacion"
+  | "ruta"
+  | "etiqueta"
+  | "acceso"
+  | "cuenta"
+  | "descarga";
+
+export type ActivityOrigin = "web" | "app" | "otro" | "administracion" | "sistema";
+
+export interface RegistryTable {
+  id: Generated<number>;
+  cuenta_id: number;
+  fecha: Date;
+  tipo: ActivityType;
+  suceso: string;
+  origen: ActivityOrigin;
+  error: Bool;
+  archivo: string | null;
+  datos: string | null;
+  ip: string | null;
+  navegador: string | null;
+}
+
+export interface RegistryRoutesTable {
+  entrada_id: number;
+  posicion: number;
+  ruta_id: number | null;
+  inicio: Date | null;
+  actividad: Activity | null;
+  resultado: string | null;
+  nombre: string | null;
+  datos: string | null;
+}
+
 export interface Schema {
   cuentas: AccountsTable;
   sesiones: SessionsTable;
@@ -117,4 +152,6 @@ export interface Schema {
   rutas: RoutesTable;
   etiquetas: TagsTable;
   rutas_etiquetas: RouteTagsTable;
+  registro: RegistryTable;
+  registro_rutas: RegistryRoutesTable;
 }

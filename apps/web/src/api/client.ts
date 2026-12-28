@@ -1,4 +1,5 @@
 /** Único punto que habla con la API e interpreta sus errores. */
+
 const TIMEOUT_MS = 30_000;
 
 export class ApiError extends Error {
@@ -68,22 +69,27 @@ function failure(response: Response, body: unknown): ApiError {
 
 export async function api<T = void>(
   path: string,
-  options: { method?: string; body?: unknown; timeoutMs?: number } = {},
+  options: {
+    method?: string;
+    body?: unknown;
+    timeoutMs?: number;
+    headers?: Record<string, string>;
+  } = {},
 ): Promise<T> {
   const { body: sent } = options;
-  const response = await send(
-    path,
-    {
-      method: options.method ?? "GET",
-      ...(sent === undefined
-        ? {}
-        : sent instanceof Blob
-          ? // Un archivo viaja tal cual.
-            { headers: { "Content-Type": "application/octet-stream" }, body: sent }
-          : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(sent) }),
-    },
-    options.timeoutMs ?? TIMEOUT_MS,
-  );
+  const headers: Record<string, string> = {};
+  if (sent !== undefined) {
+    headers["Content-Type"] = sent instanceof Blob ? "application/octet-stream" : "application/json";
+  }
+  Object.assign(headers, options.headers ?? {});
+  const request: RequestInit = {
+    method: options.method ?? "GET",
+    ...(Object.keys(headers).length ? { headers } : {}),
+    ...(sent === undefined
+      ? {}
+      : { body: sent instanceof Blob ? sent : JSON.stringify(sent) }),
+  };
+  const response = await send(path, request, options.timeoutMs ?? TIMEOUT_MS);
   if (response.status === 204) return undefined as T;
 
   const body = (await response.json().catch(() => undefined)) as unknown;
