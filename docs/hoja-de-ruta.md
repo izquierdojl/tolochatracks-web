@@ -19,6 +19,7 @@ Seguimiento de lo que queda por hacer y de las decisiones que lo condicionan. Ac
 | 6 | `panel-estadisticas` | Panel de estadísticas, calendario anual y récords | Archivado el 27/12/2026 |
 | 7 | `configuracion-y-tarjetas` | Vista de tarjetas, vista por defecto, menú de usuario, «Configuración» y avatar | Archivado el 27/12/2026 |
 | 8 | `registro-actividad` | Registro por cuenta de importaciones, rutas, etiquetas, accesos, cuenta y descargas | Archivado el 28/12/2026 |
+| 9 | `alinear-flujo-publicacion` | CI con resultado único, publicación tras superar la CI y fusión automática de npm | Archivado el 28/12/2026 |
 
 ### 2. `cuentas-y-acceso`
 
@@ -90,6 +91,15 @@ Archivado el 28/12/2026. Las specs vigentes describen lo construido; la propuest
 - [x] Un año de conservación. Al eliminar definitivamente una ruta, sus entradas solo conservan la fecha y la actividad.
 - [x] La app Android ya envía rutas a la API desde la 0.14.0: se corrige lo que decían `AGENTS.md` y esta hoja.
 
+### 9. `alinear-flujo-publicacion`
+
+Archivado el 28/12/2026. Las specs vigentes describen lo construido; la propuesta y sus decisiones están en [`openspec/changes/archive/2026-12-28-alinear-flujo-publicacion`](../openspec/changes/archive/2026-12-28-alinear-flujo-publicacion/proposal.md). Se estrenó con la `0.4.2`; la `0.4.1` no llegó a publicarse.
+
+- [x] La CI se ejecuta también en `main` y se resume en `ci-ok`, único check requerido. En `dev`, el resumen es `ci-dev-ok`.
+- [x] La publicación espera a `ci-ok`, se puede relanzar a mano y no hace retroceder `latest`.
+- [x] Las actualizaciones menores y de parche de npm se fusionan solas en `dev` tras superar calidad, MariaDB y navegador.
+- [ ] Comprobar la fusión automática con el primer PR agrupado de npm de Dependabot.
+
 ## Mejoras técnicas pendientes
 
 Proceden de la verificación de `base-proyecto-y-ci`. Ninguna es crítica.
@@ -98,8 +108,8 @@ Proceden de la verificación de `base-proyecto-y-ci`. Ninguna es crítica.
 |---|---|---|
 | 1 | [x] Una dirección con parámetros mal codificada (`%ZZ`) devuelve 500 en lugar de 400 | Resuelta en `cuentas-y-acceso` |
 | 2 | [x] Si MariaDB rechaza la conexión, por ejemplo por la contraseña, el registro no indica el motivo | Resuelta en `cuentas-y-acceso` |
-| 3 | [ ] Repetir la publicación de una versión antigua haría retroceder `latest` | Sin fecha |
-| 4 | [ ] Con varias fusiones muy seguidas en `main`, una publicación intermedia puede cancelarse | Sin fecha |
+| 3 | [x] Repetir la publicación de una versión antigua haría retroceder `latest` | Resuelta en `alinear-flujo-publicacion` |
+| 4 | [x] Con varias fusiones muy seguidas en `main`, una publicación intermedia puede cancelarse | Resuelta en `alinear-flujo-publicacion` |
 | 5 | [ ] La web no avisa de una caída del servicio hasta la siguiente consulta | Sin fecha |
 | 6 | [ ] Faltan tests que validen el documento OpenAPI contra su esquema y abran la página de la API en un navegador | Sin fecha |
 | 7 | [x] Las cifras de una ruta no limitan los parciales: un archivo de 1 KB con puntos separados 89 días da 2,4 millones de parciales a 100 m (416 MB de respuesta) | Resuelta en `historial-y-detalle`: como máximo 5.000 parciales y 5.000 minutos |
@@ -130,6 +140,8 @@ Proceden de la verificación de `base-proyecto-y-ci`. Ninguna es crítica.
 | 27/12/2026 | El avatar solo lo ve su dueño y se guarda en MariaDB. La comprobación del JPEG la hace el servidor, sin decodificar la imagen. |
 | 28/12/2026 | El registro lo ve cada cuenta solo para sí misma, dura un año y puede vaciarse; el vaciado deja una entrada. Anota accesos con IP y navegador, y el administrador aparece sin identidad. |
 | 28/12/2026 | Las entradas de accesos y cierres se escriben después de responder, también si el cliente corta antes. Una parada espera a lo pendiente hasta 9 segundos. |
+| 28/12/2026 | Las actualizaciones menores y de parche de npm se fusionan solas en `dev`. Las mayores y las de GitHub Actions, Docker y MariaDB se revisan a mano. |
+| 28/12/2026 | `main` exige solo `ci-ok`, también a los administradores. |
 
 ## Fuera de la primera versión
 
