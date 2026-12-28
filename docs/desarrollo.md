@@ -98,29 +98,51 @@ Si cambian las reglas de lectura (`sesion.dart` o `punto_ruta.dart`), revisa tam
 - `dev` es la rama de integración y la predeterminada.
 - `main` solo recibe PR desde `dev`. Se fusiona con commit de merge, sin aplastar, para que las ramas no diverjan. La fusión la decide una persona.
 
-| Comprobación | Envío a `dev` y PR a `dev` | PR a `main` |
-|---|---|---|
-| `calidad`: auditoría, tipos, lint, tests unitarios y build | Sí | Sí |
-| `integracion`: tests con MariaDB | No | Sí |
-| `navegador`: Playwright | No | Sí |
-| `imagen`: construir, arrancar y escanear | No | Sí |
-| `version`: versión superior a la publicada | No | Sí |
+| Trabajo | Envío a `dev` y PR a `dev` | PR de Dependabot a `dev` | PR a `main` | Envío a `main` |
+|---|---|---|---|---|
+| `calidad`: auditoría, tipos, lint, tests unitarios y build | Sí | Sí | Sí | Sí |
+| `integracion`: tests con MariaDB | No | Sí | Sí | Sí |
+| `navegador`: Playwright | No | Sí | Sí | Sí |
+| `imagen`: construir, arrancar y escanear | No | No | Sí | No: la construye y prueba `publish` |
+| `version`: versión superior a la publicada | No | No | Sí | No: tras crear la etiqueta fallaría al repetirse |
 
-`calidad` está en `.github/workflows/ci.yml` y las otras cuatro en `ci-main.yml`.
+Los cinco trabajos están en `.github/workflows/ci.yml`. Al terminar, el trabajo `ci-ok` recoge su resultado en `main` y `ci-dev-ok` en `dev`. `ci-ok` es el único check requerido en `main`; solo da por bueno el commit si todas las comprobaciones exigidas en ese caso se han ejecutado y han terminado bien.
 
 ## Publicación
 
 1. En `dev`, sube la versión con `npm run version:set -- X.Y.Z` y confirma el cambio.
-2. Abre el PR de `dev` a `main` y espera a las cinco comprobaciones.
-3. Al fusionarlo, `publish.yml` publica `ghcr.io/izquierdojl/tolochatracks-web` con `X.Y.Z` y `latest`, y crea la etiqueta `vX.Y.Z` y la release.
+2. Abre el PR de `dev` a `main` y espera a que `ci-ok` termine bien.
+3. Al fusionarlo, `publish.yml` espera hasta 20 minutos a que `ci-ok` termine bien en el commit de `main`; después construye, arranca y escanea la imagen, la publica en `ghcr.io/izquierdojl/tolochatracks-web` con `X.Y.Z` y `latest`, y crea la etiqueta `vX.Y.Z` y la release. Si la comprobación falla o se agota la espera, no construye la imagen.
 
-Si la publicación falla a medias, vuelve a ejecutar ese mismo trabajo: completa lo que falta. Si la etiqueta ya existe en otro commit, hay que subir la versión.
+También se puede lanzar a mano desde `main`:
+
+```sh
+gh workflow run publish.yml --ref main
+```
+
+Lanzarlo desde otra rama termina con error sin construir ni publicar nada. Las publicaciones se ejecutan de una en una y las que esperan no se cancelan. Antes de construir se rechaza una versión anterior a la última publicada, indicando ambas; `latest` no retrocede.
+
+Si la publicación falla a medias, vuelve a ejecutar `publish` desde `main`: completa lo que falta. Primero hay que tener `ci-ok` terminado correctamente en ese commit; si no, repite antes la CI del commit afectado. Si la etiqueta ya existe en otro commit, hay que subir la versión.
 
 Tras la primera publicación, comprueba que el paquete de GHCR es público; si no, cámbialo en los ajustes del paquete.
 
+### Sincronizar `main` en `dev`
+
+Tras publicar, y con el árbol limpio:
+
+```sh
+git switch dev
+git pull --ff-only
+git fetch origin
+git merge origin/main
+git push origin dev
+```
+
+Si `dev` no ha avanzado, es un avance rápido; si ha avanzado, crea un commit de fusión. No se automatiza: un envío con `GITHUB_TOKEN` no lanzaría la CI de `dev`.
+
 ## Dependencias
 
-Dependabot propone actualizaciones los lunes, con PR a `dev`. No se fusionan solas. Las dependencias nuevas necesitan la aprobación de una persona.
+Dependabot propone actualizaciones los lunes, con PR a `dev`. Los PR de npm con actualizaciones menores o de parche se fusionan solos en `dev` cuando superan `calidad`, `integracion` y `navegador` (`dependabot-auto-merge.yml`). Quedan abiertos para que los revise una persona los de versión mayor, los que no indican el tipo de alguna actualización, los que tienen commits ajenos a Dependabot y los de GitHub Actions, Docker y MariaDB. Las dependencias nuevas necesitan la aprobación de una persona.
 
 ## Si la protección de main bloquea una urgencia
 
@@ -129,3 +151,12 @@ La protección también se aplica a los administradores. Solo si no hay otra sal
 1. En GitHub, **Settings → Branches**, edita la regla de `main` y quita lo que bloquea.
 2. Haz el cambio mínimo mediante un PR.
 3. Restaura la regla enseguida y compruébala con `npm run repo:check`.
+
+## Volver al flujo anterior
+
+Si hay que volver al flujo con `ci-main.yml` y cinco comprobaciones requeridas:
+
+1. Restaura en la protección de `main` los cinco checks: `calidad`, `integracion`, `navegador`, `imagen` y `version`.
+2. Revierte el cambio en `dev` y abre el PR a `main`.
+
+En el orden contrario, el PR quedaría bloqueado esperando un `ci-ok` que ya no existe. Para detener solo la fusión automática de Dependabot, desactiva su workflow en GitHub. Las imágenes publicadas no se ven afectadas.

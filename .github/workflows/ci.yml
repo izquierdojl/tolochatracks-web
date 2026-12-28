@@ -1,19 +1,19 @@
-# Comprobación mínima: cada envío a dev y cada PR a dev o a main.
-# El resto de comprobaciones de un PR a main está en ci-main.yml.
+# Comprobación de dev y de main: cada envío y cada PR. No publica nada.
 name: ci
 
 on:
   push:
-    branches: [dev]
+    branches: [dev, main]
   pull_request:
     branches: [dev, main]
 
 permissions:
   contents: read
 
+# En main cada commit tiene su grupo para no cancelar comprobaciones en espera.
 concurrency:
-  group: ci-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.event_name }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   calidad:
@@ -28,3 +28,88 @@ jobs:
       - run: npm audit --omit=dev --audit-level=high
       - run: npm run verify
       - run: npm run build
+
+  integracion:
+    if: github.base_ref == 'main' || github.ref == 'refs/heads/main' || github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run test:db:up
+      - run: npm run test:integration
+
+  navegador:
+    if: github.base_ref == 'main' || github.ref == 'refs/heads/main' || github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # Los tests de navegador usan la API real sobre MariaDB.
+      - run: npm run test:db:up
+      - run: npm run test:e2e
+
+  imagen:
+    if: github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: docker build -t tolochatracks:ci .
+      - run: npm run smoke
+        env:
+          SMOKE_IMAGE: tolochatracks:ci
+      - uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: tolochatracks:ci
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+  version:
+    if: github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Las etiquetas indican las versiones publicadas.
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: npm run version:check
+
+  ci-ok:
+    name: ${{ (github.base_ref == 'main' || github.ref == 'refs/heads/main') && 'ci-ok' || 'ci-dev-ok' }}
+    needs: [calidad, integracion, navegador, imagen, version]
+    if: always()
+    runs-on: ubuntu-latest
+    env:
+      REQUIRED: >-
+        ${{ github.base_ref == 'main' && 'calidad integracion navegador imagen version'
+        || (github.ref == 'refs/heads/main' || github.event.pull_request.user.login == 'dependabot[bot]') && 'calidad integracion navegador'
+        || 'calidad' }}
+      RESULTS: >-
+        calidad=${{ needs.calidad.result }} integracion=${{ needs.integracion.result }}
+        navegador=${{ needs.navegador.result }} imagen=${{ needs.imagen.result }} version=${{ needs.version.result }}
+    steps:
+      - name: Comprobar los resultados
+        run: |
+          failed=0
+          for job in $REQUIRED; do
+            case " $RESULTS " in
+              *" $job=success "*) ;;
+              *) echo "::error::$job no ha terminado bien ($RESULTS)"; failed=1 ;;
+            esac
+          done
+          exit "$failed"

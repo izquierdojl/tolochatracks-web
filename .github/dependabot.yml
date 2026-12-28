@@ -1,4 +1,6 @@
-# Revisión semanal. Sin fusión automática. Los PR van a la rama predeterminada (dev).
+# Revisión semanal. Los PR van a la rama predeterminada (dev).
+# Solo se fusionan solos los PR de npm de versión menor o parche; las versiones
+# mayores y las actualizaciones de GitHub Actions, Docker y MariaDB se revisan a mano.
 # MariaDB no se mueve de su línea LTS, ni Node de su versión mayor, sin decidirlo.
 version: 2
 updates:

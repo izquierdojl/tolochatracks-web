@@ -24,11 +24,21 @@ describe("Comprobación del repositorio", () => {
     expect(pending({ visibility: "private", branches: ["main"], defaultBranch: "main" })).toHaveLength(3);
   });
 
-  it("Configuración de la protección: sin proteger, todo lo de main queda pendiente", () => {
-    expect(pending({ protection: undefined })).toHaveLength(9);
+  it("Configuración de la protección: exige ci-ok, incluye a administradores e impide forzar y borrar", () => {
+    expect(REQUIRED_CHECKS).toEqual(["ci-ok"]);
+    expect(pending({})).toEqual([]);
+    expect(pending({ protection: undefined })).toHaveLength(5);
     expect(
       pending({ protection: { ...correct.protection, required_status_checks: { contexts: ["calidad"] } } }),
-    ).toHaveLength(4);
+    ).toHaveLength(1);
+    expect(
+      pending({
+        protection: {
+          ...correct.protection,
+          required_status_checks: { contexts: ["calidad", "integracion", "navegador", "imagen", "version"] },
+        },
+      }),
+    ).toEqual(["main exige la comprobación «ci-ok»"]);
   });
 
   it("Alertas de seguridad: las alertas y las actualizaciones deben estar activas", () => {
