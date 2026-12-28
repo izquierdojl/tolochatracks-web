@@ -35,11 +35,13 @@ Aprobado: decisión 1 de `proposal.md`.
 Requiere a una persona: no abras el PR, cambies la protección ni fusiones sin su autorización expresa. Orden y comandos en «Migration Plan».
 
 - [x] 5.1 Subir la versión con `npm run version:set -- 0.4.1`, o el parche siguiente a la última publicada; comprobar con `npm run version:check`
-- [ ] 5.2 Enviar a `dev` y abrir el PR a `main`; comprobar que el push da `ci-dev-ok` y que el PR ejecuta los cinco trabajos y `ci-ok`
-- [ ] 5.3 Antes de fusionar, sustituir los checks requeridos por `ci-ok`; comprobar con `npm run repo:check`
-- [ ] 5.4 Fusionar con commit de merge; comprobar que `publish` espera a `ci-ok` y que quedan las imágenes `0.4.1` y `latest` con el mismo contenido, la etiqueta y la release
-- [ ] 5.5 Relanzar `publish` a mano desde `main`; comprobar que termina bien sin duplicar la etiqueta ni la release
-- [ ] 5.6 Sincronizar `main` en `dev`; comprobar que `git rev-list --count origin/dev..origin/main` da 0
+- [x] 5.2 Enviar a `dev` y abrir el PR a `main`; comprobar que el push da `ci-dev-ok` y que el PR ejecuta los cinco trabajos y `ci-ok`
+- [x] 5.3 Antes de fusionar, sustituir los checks requeridos por `ci-ok`; comprobar con `npm run repo:check`
+- [x] 5.4 Fusionar con commit de merge; comprobar que `publish` espera a `ci-ok` y que quedan las imágenes `0.4.1` y `latest` con el mismo contenido, la etiqueta y la release
+- [x] 5.5 Relanzar `publish` a mano desde `main`; comprobar que termina bien sin duplicar la etiqueta ni la release
+- [x] 5.6 Sincronizar `main` en `dev`; comprobar que `git rev-list --count origin/dev..origin/main` da 0
+
+Resultado (28/12/2026): el estreno salió como `0.4.2`. La `0.4.1` (PR n.º 12) se fusionó, pero no se publicó: un test inestable de navegador dejó `ci-ok` en error y `publish` se detuvo sin construir nada. El PR n.º 13 corrigió el test. Al relanzar `publish` no se duplicaron la etiqueta ni la release; la imagen se volvió a construir y `0.4.2` y `latest` pasaron juntas al nuevo resultado.
 
 ## Workflow follow-up
 
