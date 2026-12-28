@@ -92,8 +92,10 @@ Estos comandos los crea el cambio `base-proyecto-y-ci`.
 ## Git y publicación
 
 - `dev` es la rama de integración y la predeterminada: todo va ahí salvo que se indique otra cosa. En cada cambio, la persona responsable decide si se usa una rama nueva.
-- `main` está protegida: solo recibe PR y cada fusión publica la imagen Docker. La fusión la decide una persona.
-- Un PR a `main` sube la versión y supera la CI completa. Un envío a `dev` pasa la CI mínima.
+- `main` está protegida: solo recibe PR con `ci-ok` superado y cada fusión publica la imagen Docker después de esperar a `ci-ok`. La fusión la decide una persona.
+- Un PR a `main` sube la versión y ejecuta la CI completa; `ci-ok` resume el resultado. Un envío a `dev` pasa la CI mínima y su resumen es `ci-dev-ok`.
+- Tras publicar, sincroniza `main` en `dev` con el procedimiento de `docs/desarrollo.md`.
+- Dependabot: solo las actualizaciones de npm de versión menor o parche se fusionan solas en `dev` tras superar la CI; las mayores y las de GitHub Actions, Docker y MariaDB se revisan a mano.
 - Nunca fuerces envíos a `main` ni a `dev`, ni te saltes las comprobaciones.
 - Commits en español con el formato `tipo: descripción`, por ejemplo `feat: añade el calendario de rutas`.
 - No subas `.env`, contraseñas ni datos personales.

@@ -1,0 +1,80 @@
+# Fusiona solos los PR de Dependabot a dev que solo cambian npm de versión menor o parche.
+name: dependabot-auto-merge
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+
+permissions:
+  contents: write
+  pull-requests: write
+  checks: read
+
+# Si el PR recibe otro commit, la ejecución anterior se cancela.
+concurrency:
+  group: dependabot-auto-merge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  fusionar:
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.base_ref == 'dev'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Leer los metadatos de Dependabot
+        id: metadata
+        uses: dependabot/fetch-metadata@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      # fetch-metadata solo mira el primer commit. Si después llega otro,
+      # --match-head-commit impide fusionarlo.
+      - name: Comprobar que todos los commits son de Dependabot
+        run: |
+          foreign="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/commits" --paginate \
+            --jq '.[] | select(.author.login != "dependabot[bot]" or .commit.verification.verified != true) | .sha')"
+          if [ -n "$foreign" ]; then
+            echo "::error::Hay commits que no son de Dependabot: revisa el PR a mano"
+            exit 1
+          fi
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
+      - name: Descargar dev
+        if: >-
+          steps.metadata.outputs.package-ecosystem == 'npm_and_yarn' &&
+          !contains(steps.metadata.outputs.updated-dependencies-json, '"updateType":""') &&
+          (steps.metadata.outputs.update-type == 'version-update:semver-minor' ||
+          steps.metadata.outputs.update-type == 'version-update:semver-patch')
+        uses: actions/checkout@v7
+        with:
+          ref: dev
+          persist-credentials: false
+      - name: Preparar Node
+        if: >-
+          steps.metadata.outputs.package-ecosystem == 'npm_and_yarn' &&
+          !contains(steps.metadata.outputs.updated-dependencies-json, '"updateType":""') &&
+          (steps.metadata.outputs.update-type == 'version-update:semver-minor' ||
+          steps.metadata.outputs.update-type == 'version-update:semver-patch')
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Esperar la comprobación de dev
+        if: >-
+          steps.metadata.outputs.package-ecosystem == 'npm_and_yarn' &&
+          !contains(steps.metadata.outputs.updated-dependencies-json, '"updateType":""') &&
+          (steps.metadata.outputs.update-type == 'version-update:semver-minor' ||
+          steps.metadata.outputs.update-type == 'version-update:semver-patch')
+        run: node scripts/wait-check.ts ci-dev-ok "$HEAD_SHA" 30
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GH_TOKEN: ${{ github.token }}
+      - name: Fusionar el PR
+        if: >-
+          steps.metadata.outputs.package-ecosystem == 'npm_and_yarn' &&
+          !contains(steps.metadata.outputs.updated-dependencies-json, '"updateType":""') &&
+          (steps.metadata.outputs.update-type == 'version-update:semver-minor' ||
+          steps.metadata.outputs.update-type == 'version-update:semver-patch')
+        run: gh pr merge --squash --match-head-commit "$HEAD_SHA" "$PR_URL"
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ github.token }}

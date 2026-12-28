@@ -4,22 +4,46 @@ name: publish
 on:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
-  contents: write
-  packages: write
+  contents: read
 
-# De una en una y sin interrumpir la que está en marcha.
+# De una en una y sin interrumpir ni cancelar las que esperan.
 concurrency:
   group: publish
   cancel-in-progress: false
+  queue: max
 
 env:
   IMAGE: ghcr.io/${{ github.repository }}
 
 jobs:
-  publicar:
+  preflight:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: read
+    steps:
+      - name: Comprobar que se publica desde main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::La publicación solo se puede lanzar desde main"
+          exit 1
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: node scripts/wait-check.ts ci-ok "$GITHUB_SHA" 20
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  publicar:
+    needs: preflight
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
     steps:
       - uses: actions/checkout@v7
         with:

@@ -3,7 +3,7 @@
 import { spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
-export const REQUIRED_CHECKS = ["calidad", "integracion", "navegador", "imagen", "version"];
+export const REQUIRED_CHECKS = ["ci-ok"];
 
 export interface Protection {
   required_pull_request_reviews?: object;
