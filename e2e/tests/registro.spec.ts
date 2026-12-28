@@ -258,7 +258,9 @@ test.describe("Página del registro", () => {
     await tabTo(page, "select");
     await page.keyboard.press("ArrowDown");
     await expect(page).toHaveURL(/tipo=importacion/);
-    await tabTo(page, "button[aria-expanded]");
+    // Con la lista filtrada ya cargada, y sin confundir el botón con el menú de usuario.
+    await expect(entries(page).getByRole("listitem")).toHaveCount(1);
+    await tabOnto(page, entry(page, "Importación").getByRole("button", { name: "Ver detalle" }));
     await page.keyboard.press("Enter");
     await expect(page.getByRole("list", { name: "Rutas de la entrada" })).toBeVisible();
     expect(await hasHorizontalScroll(page)).toBe(false);
