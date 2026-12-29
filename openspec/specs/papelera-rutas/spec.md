@@ -8,7 +8,7 @@ Permite a cada persona borrar rutas con 30 días para arrepentirse, o hacerlas d
 
 ### Requirement: Enviar a la papelera
 
-La API SHALL permitir enviar a la papelera un lote de 1 a 100 rutas propias. El lote SHALL aplicarse entero o no aplicarse. Cada ruta SHALL conservar sus puntos, su archivo original, su nombre, sus notas, sus etiquetas y su actividad.
+La API SHALL permitir enviar a la papelera un lote de 1 a 100 rutas propias. El lote SHALL aplicarse entero o no aplicarse. Cada ruta SHALL conservar sus puntos, su archivo original, su nombre, sus notas, sus etiquetas, sus accesorios y su actividad.
 
 #### Scenario: Enviar varias rutas
 
@@ -19,6 +19,11 @@ La API SHALL permitir enviar a la papelera un lote de 1 a 100 rutas propias. El 
 
 - **WHEN** una de las rutas no existe, es de otra cuenta o ya está en la papelera
 - **THEN** se responde 409 con el código `ROUTES_UNAVAILABLE`, sin indicar cuál, y no cambia ninguna
+
+#### Scenario: Accesorios de una ruta restaurada
+
+- **WHEN** se envía a la papelera una ruta con dos accesorios, uno de ellos se elimina y se restaura la ruta
+- **THEN** vuelve con el accesorio que queda, y con la misma indicación de si era automático
 
 ### Requirement: Rutas en la papelera
 

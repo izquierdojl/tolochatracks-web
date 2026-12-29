@@ -108,10 +108,48 @@ export interface AvatarsTable {
   guardado_en: Date;
 }
 
+export interface AccessoryTypesTable {
+  id: Generated<number>;
+  cuenta_id: number;
+  nombre: string;
+}
+
+export interface AccessoriesTable {
+  id: Generated<number>;
+  cuenta_id: number;
+  tipo_id: number | null;
+  modelo: string;
+  descripcion: string | null;
+  precio_centimos: number;
+  /** Día `AAAA-MM-DD`, leído siempre con `date_format`. */
+  adquirido: string;
+  /** Día `AAAA-MM-DD` o nulo; leído siempre con `date_format`. */
+  retirado: string | null;
+  creado_en: Date;
+}
+
+export interface AccessoryActivitiesTable {
+  accesorio_id: number;
+  actividad: Activity;
+}
+
+export interface AccessoryPhotosTable {
+  accesorio_id: number;
+  datos: Buffer;
+  guardada_en: Date;
+}
+
+export interface RouteAccessoriesTable {
+  ruta_id: number;
+  accesorio_id: number;
+  automatico: Bool;
+}
+
 export type ActivityType =
   | "importacion"
   | "ruta"
   | "etiqueta"
+  | "accesorio"
   | "acceso"
   | "cuenta"
   | "descarga";
@@ -152,6 +190,11 @@ export interface Schema {
   rutas: RoutesTable;
   etiquetas: TagsTable;
   rutas_etiquetas: RouteTagsTable;
+  tipos_accesorio: AccessoryTypesTable;
+  accesorios: AccessoriesTable;
+  accesorios_actividades: AccessoryActivitiesTable;
+  accesorios_fotos: AccessoryPhotosTable;
+  rutas_accesorios: RouteAccessoriesTable;
   registro: RegistryTable;
   registro_rutas: RegistryRoutesTable;
 }

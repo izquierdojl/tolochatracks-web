@@ -116,6 +116,7 @@ describe("Listado de rutas", () => {
     const [route] = (await list()).body.rutas;
 
     expect(Object.keys(route).sort()).toEqual([
+      "accesorios",
       "actividad",
       "desnivelPositivoMetros",
       "distanciaMetros",

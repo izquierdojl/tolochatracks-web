@@ -8,7 +8,7 @@ Permite a cada persona corregir y completar los datos de sus rutas, como el nomb
 
 ### Requirement: Editar los datos de una ruta
 
-La API SHALL permitir cambiar el nombre, de hasta 200 caracteres, las notas, de hasta 5.000, la actividad y las etiquetas de una ruta propia. Cada petición SHALL cambiar solo los campos que incluya.
+La API SHALL permitir cambiar el nombre, de hasta 200 caracteres, las notas, de hasta 5.000, la actividad, las etiquetas y los accesorios de una ruta propia. Cada petición SHALL cambiar solo los campos que incluya.
 
 #### Scenario: Cambiar un solo campo
 
@@ -40,9 +40,14 @@ La API SHALL permitir cambiar el nombre, de hasta 200 caracteres, las notas, de 
 - **WHEN** dos pestañas guardan a la vez, una el nombre y otra las notas
 - **THEN** se conservan ambos cambios
 
+#### Scenario: Cambiar solo los accesorios
+
+- **WHEN** se envía solo la lista de accesorios de una ruta que tenía uno automático y otro puesto a mano, conservando el automático y añadiendo uno nuevo
+- **THEN** la ruta queda exactamente con esa lista, el que se conserva sigue siendo automático, el nuevo consta como puesto a mano y no cambia nada más
+
 ### Requirement: Corregir la actividad
 
-Al cambiar la actividad, el sistema SHALL recalcular las cifras y la miniatura a partir de todos los puntos guardados, y SHALL recordar que la persona la ha corregido. SHALL NOT cambiar los puntos ni el archivo original.
+Al cambiar la actividad, el sistema SHALL recalcular las cifras y la miniatura a partir de todos los puntos guardados, y SHALL recordar que la persona la ha corregido. SHALL NOT cambiar los puntos ni el archivo original. SHALL sustituir los accesorios automáticos por los de la nueva actividad y conservar los puestos a mano, salvo que la petición indique la lista de accesorios.
 
 #### Scenario: Cifras recalculadas
 
@@ -64,6 +69,26 @@ Al cambiar la actividad, el sistema SHALL recalcular las cifras y la miniatura a
 - **WHEN** la ruta se reemplaza por otro archivo mientras se cambia su actividad
 - **THEN** las cifras guardadas corresponden a los puntos y a la actividad que quedan en la ruta
 
+#### Scenario: Accesorios al corregir la actividad
+
+- **WHEN** se corrige de caminar a correr, sin indicar accesorios, una ruta con unas botas automáticas y un reloj puesto a mano, y hay unas zapatillas por defecto para correr
+- **THEN** queda con las zapatillas, automáticas, y con el reloj, sin las botas
+
+#### Scenario: Accesorio por defecto que ya estaba a mano
+
+- **WHEN** el accesorio por defecto de la nueva actividad ya estaba en la ruta puesto a mano
+- **THEN** sigue una sola vez y como puesto a mano
+
+#### Scenario: Actividad y accesorios a la vez
+
+- **WHEN** se envían la nueva actividad y una lista de accesorios
+- **THEN** la ruta queda exactamente con esa lista, y constan como automáticos solo los que son por defecto de la nueva actividad y no estaban puestos a mano
+
+#### Scenario: Misma actividad con accesorios
+
+- **WHEN** se guarda la actividad que la ruta ya tenía y han cambiado los accesorios por defecto
+- **THEN** los accesorios de la ruta no cambian
+
 ### Requirement: Privacidad de la edición
 
 Solo la cuenta propietaria SHALL poder editar una ruta. Los registros SHALL NOT contener nombres, notas ni etiquetas.
@@ -80,7 +105,7 @@ Solo la cuenta propietaria SHALL poder editar una ruta. Los registros SHALL NOT 
 
 ### Requirement: Edición en la página
 
-El detalle SHALL mostrar las notas y las etiquetas de la ruta y SHALL permitir editar los cuatro datos en un formulario con «Guardar» y «Cancelar».
+El detalle SHALL mostrar las notas, las etiquetas y los accesorios de la ruta y SHALL permitir editar los cinco datos en un formulario con «Guardar» y «Cancelar».
 
 #### Scenario: Guardar los cambios
 

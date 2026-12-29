@@ -3,6 +3,7 @@ import type { Actor } from "../activity/client.ts";
 import { type Change, routeChanges } from "../activity/changes.ts";
 import type { RouteActivityRow } from "../activity/events.ts";
 import { record } from "../activity/record.ts";
+import { fillRouteAccessories } from "../accessories/links.ts";
 import type { Summary } from "../calculations/statistics.ts";
 import { type Activity, millis } from "../calculations/types.ts";
 import type { Database } from "../db/database.ts";
@@ -146,8 +147,16 @@ function writer(trx: Database, accountId: number, origin: Origin, file: PackedFi
         importada_en: now,
       };
       const { insertId } = await trx.insertInto("rutas").values(values).executeTakeFirstOrThrow();
-      await fillRouteTags(trx, accountId, Number(insertId), prepared.data.tags);
-      return view(Number(insertId));
+      const id = Number(insertId);
+      await fillRouteTags(trx, accountId, id, prepared.data.tags);
+      await fillRouteAccessories(
+        trx,
+        accountId,
+        id,
+        prepared.data.activity,
+        toDate(prepared.data.start),
+      );
+      return view(id);
     },
     /** La misma fila: conserva su identificador y lo que haya puesto la persona. */
     async replace(stored: StoredRoute, prepared: Prepared): Promise<RouteView> {

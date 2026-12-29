@@ -9,6 +9,7 @@ export const ACTIVITY_TYPES = [
   "importacion",
   "ruta",
   "etiqueta",
+  "accesorio",
   "acceso",
   "cuenta",
   "descarga",
@@ -25,7 +26,7 @@ export const ACTIVITY_ORIGINS = [
 export const changeValueSchema = z.union([z.string(), z.array(z.string()), z.null()]);
 
 export const changeSchema = z.union([
-  z.object({ campo: z.literal("notas") }),
+  z.object({ campo: z.enum(["notas", "precio", "descripcion"]) }),
   z.object({ campo: z.string(), antes: changeValueSchema, despues: changeValueSchema }),
 ]);
 
@@ -58,10 +59,24 @@ export interface AccountData {
   cambios: Change[];
 }
 
+export interface AccessoryData {
+  modelo?: string;
+  fecha?: string;
+  cambios?: Change[];
+  sustituidos?: string[];
+  rutas?: number;
+  anadidos?: string[];
+  quitados?: string[];
+  antes?: string;
+  despues?: string;
+  accesorios?: number;
+}
+
 export type ActivityData =
   | ImportData
   | TagBatchData
   | TagChangeData
+  | AccessoryData
   | RejectedAccessData
   | AccountData;
 

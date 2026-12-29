@@ -229,7 +229,10 @@ function ListView({
             selected={routes.filter((route) => chosen.includes(route.id))}
             limited={selection.limited}
             onAll={() => choose(selectAll(loaded))}
-            onDone={() => choose(NOTHING)}
+            onDone={(message) => {
+              choose(NOTHING);
+              if (message) setEmptied(message);
+            }}
             onTrashed={(ids) => {
               choose(NOTHING);
               onTrashed(ids);

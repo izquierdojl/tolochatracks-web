@@ -29,6 +29,15 @@ npm run test:integration
 npm run test:db:down
 ```
 
+Los archivos de integración se ejecutan de cuatro en cuatro. Los que cambian el servidor de MariaDB o miden tiempos van al final, de uno en uno: están en la lista `SERIAL` de `vitest.config.ts`.
+
+Para ejecutar solo una parte, añade un trozo del nombre del archivo:
+
+```sh
+npm run test:integration -- accessor
+npm run test:e2e -- accesorios
+```
+
 Los tests de navegador (`npm run test:e2e`) usan la misma MariaDB: sirven la web con la aplicación real sobre una base de datos temporal que se borra al parar.
 
 Se puede usar otro servidor con `TEST_DB_HOST`, `TEST_DB_PORT`, `TEST_DB_USER` y `TEST_DB_PASSWORD`. Para cambiar el puerto del contenedor, define `TEST_DB_PORT`.

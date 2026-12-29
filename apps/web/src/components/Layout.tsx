@@ -23,6 +23,7 @@ export function Layout() {
     ...(account
       ? [
           { to: "/rutas", label: "Rutas" },
+          { to: "/accesorios", label: "Accesorios" },
           { to: "/importar", label: "Importar" },
         ]
       : []),

@@ -1,11 +1,13 @@
 import { useMutation } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
+import { Link } from "react-router-dom";
+import { useAccessories } from "../../accessories/queries.ts";
 import { api, fieldErrors } from "../../api/client.ts";
 import { type ListedRoute, useRefresh, useTags } from "../../tracks/queries.ts";
 import { MAX_SELECTION, routeCount } from "../../tracks/selection.ts";
 import { addTags } from "../../tracks/tagNames.ts";
 import { Dialog } from "../Dialog.tsx";
-import { FormError, secondaryButton, SubmitButton } from "../ui.tsx";
+import { FormError, Loading, secondaryButton, SubmitButton } from "../ui.tsx";
 import { TagPicker } from "./TagPicker.tsx";
 
 function TagDialog({
@@ -94,6 +96,124 @@ function TagDialog({
   );
 }
 
+function AccessoryDialog({
+  routes,
+  onDone,
+  onClose,
+}: {
+  routes: ListedRoute[];
+  onDone: (message: string) => void;
+  onClose: () => void;
+}) {
+  const accessories = useAccessories();
+  const refresh = useRefresh();
+  const [add, setAdd] = useState<number[]>([]);
+  const [remove, setRemove] = useState<number[]>([]);
+  const [empty, setEmpty] = useState(false);
+  const apply = useMutation({
+    mutationFn: (body: object) => api("/rutas/accesorios", { method: "POST", body }),
+    onSuccess: async () => {
+      await refresh();
+      onDone(`Accesorios actualizados en ${routeCount(routes.length)}.`);
+    },
+  });
+  const inUse = (accessories.data ?? []).filter((item) => item.retirado === null);
+  const present = new Map(
+    routes.flatMap((route) =>
+      route.accesorios.map((item) => [item.id, item.modelo] as const),
+    ),
+  );
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (apply.isPending) return;
+    setEmpty(!add.length && !remove.length);
+    if (!add.length && !remove.length) return;
+    apply.mutate({ rutas: routes.map((route) => route.id), anadir: add, quitar: remove });
+  }
+
+  return (
+    <Dialog title={`Accesorios de ${routeCount(routes.length)}`} onClose={onClose}>
+      <form noValidate onSubmit={submit} className="space-y-4">
+        {accessories.isPending && <Loading />}
+        {accessories.isError && !accessories.data && (
+          <p role="alert">{accessories.error.message}</p>
+        )}
+        {accessories.data && inUse.length === 0 && present.size === 0 && (
+          <p>
+            No tienes accesorios en uso.{" "}
+            <Link to="/accesorios" className="text-brand underline">
+              Créalos en Accesorios
+            </Link>
+            .
+          </p>
+        )}
+        {inUse.length > 0 && (
+          <fieldset>
+            <legend className="font-semibold">Añadir accesorios</legend>
+            {inUse.map((accessory) => (
+              <label key={accessory.id} className="flex items-center gap-2 py-1 wrap-anywhere">
+                <input
+                  type="checkbox"
+                  className="size-4 shrink-0 accent-brand"
+                  checked={add.includes(accessory.id)}
+                  disabled={remove.includes(accessory.id)}
+                  onChange={(event) => {
+                    const checked = event.target.checked;
+                    setAdd(
+                      checked
+                        ? [...add, accessory.id]
+                        : add.filter((other) => other !== accessory.id),
+                    );
+                    if (checked) setRemove(remove.filter((other) => other !== accessory.id));
+                  }}
+                />
+                {accessory.modelo}
+                {accessory.tipo && (
+                  <span className="text-sm text-muted">· {accessory.tipo.nombre}</span>
+                )}
+              </label>
+            ))}
+          </fieldset>
+        )}
+        {present.size > 0 && (
+          <fieldset>
+            <legend className="font-semibold">Quitar accesorios</legend>
+            {[...present].map(([id, modelo]) => (
+              <label key={id} className="flex items-center gap-2 py-1 wrap-anywhere">
+                <input
+                  type="checkbox"
+                  className="size-4 shrink-0 accent-brand"
+                  checked={remove.includes(id)}
+                  disabled={add.includes(id)}
+                  onChange={(event) => {
+                    const checked = event.target.checked;
+                    setRemove(
+                      checked
+                        ? [...remove, id]
+                        : remove.filter((other) => other !== id),
+                    );
+                    if (checked) setAdd(add.filter((other) => other !== id));
+                  }}
+                />
+                {modelo}
+              </label>
+            ))}
+          </fieldset>
+        )}
+        {empty && <p role="alert">Indica algún accesorio que añadir o quitar.</p>}
+        <FormError error={apply.error} />
+        <div className="flex flex-wrap gap-2">
+          <SubmitButton pending={apply.isPending}>Aplicar</SubmitButton>
+          <button type="button" className={secondaryButton} onClick={onClose}>
+            Cancelar
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
 function TrashDialog({
   count,
   error,
@@ -143,11 +263,11 @@ export function SelectionBar({
   selected: ListedRoute[];
   limited: boolean;
   onAll: () => void;
-  onDone: () => void;
+  onDone: (message?: string) => void;
   onTrashed: (ids: number[]) => void;
   onExit: () => void;
 }) {
-  const [dialog, setDialog] = useState<"tags" | "trash" | null>(null);
+  const [dialog, setDialog] = useState<"tags" | "accessories" | "trash" | null>(null);
   const refresh = useRefresh();
   const count = selected.length;
   const trash = useMutation({
@@ -191,6 +311,14 @@ export function SelectionBar({
         <button
           type="button"
           className={action}
+          aria-disabled={!count}
+          onClick={() => count && setDialog("accessories")}
+        >
+          Accesorios
+        </button>
+        <button
+          type="button"
+          className={action}
           aria-disabled={!count || trash.isPending}
           onClick={() => {
             if (!count || trash.isPending) return;
@@ -213,6 +341,16 @@ export function SelectionBar({
           onDone={() => {
             close();
             onDone();
+          }}
+        />
+      )}
+      {dialog === "accessories" && (
+        <AccessoryDialog
+          routes={selected}
+          onClose={close}
+          onDone={(message) => {
+            close();
+            onDone(message);
           }}
         />
       )}

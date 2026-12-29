@@ -21,6 +21,7 @@ Los cambios siguen OpenSpec: las specs vigentes están en `openspec/specs/` y lo
 5. `/os-archive`: archivar el cambio.
 
 - No implementes nada sin un cambio aprobado ni reduzcas el alcance de una spec. Si algo es ambiguo, pregunta.
+- Los retoques mínimos de un cambio en curso, como un texto o un dato que se muestra, los hace el agente principal, sin subagente ni otra verificación completa. Si cambian lo que dice la spec, actualízala también.
 - Las restricciones para los documentos están en `openspec/config.yaml`. Los modelos de cada fase, en `sdd.config.yaml` (aplicar con `sdd sync`).
 - Las tareas planeadas y su estado están en `docs/hoja-de-ruta.md`, que enlaza las decisiones de producto acordadas. Lee ambas antes de proponer un cambio y actualiza ese documento al archivarlo.
 
@@ -84,7 +85,9 @@ docs/       guías
 - Son obligatorios. Cada escenario de una spec tiene al menos un test, con el nombre del escenario en el suyo.
 - Al corregir un error, añade antes un test que lo reproduzca.
 - No desactives ni relajes un test para que pase la CI.
-- Antes de dar por terminada una tarea, ejecuta `npm run verify`. Si toca la base de datos, también `npm run test:integration`; si toca la interfaz, `npm run test:e2e`.
+- Al terminar una tarea o un ajuste, ejecuta `npm run verify` y solo los tests de integración y de navegador afectados, por ejemplo `npm run test:integration -- accessor` o `npm run test:e2e -- accesorios`. Si dudas de a qué afecta, o tocas algo común como el esquema, la sesión o los componentes compartidos, ejecuta la batería completa.
+- La batería completa (`verify`, `test:integration` y `test:e2e`) se ejecuta una vez con el código definitivo, antes de archivar. Si después cambia el código, se repite lo afectado.
+- Un test de integración que cambie el servidor de MariaDB o mida tiempos va en la lista `SERIAL` de `vitest.config.ts`. Los demás se ejecutan en paralelo.
 - Informa de lo que no hayas podido comprobar.
 
 Estos comandos los crea el cambio `base-proyecto-y-ci`.

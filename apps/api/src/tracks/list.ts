@@ -1,5 +1,6 @@
 // Consultas del historial. No abren ningún trazado. Todas filtran por la cuenta
 // y dejan fuera la papelera.
+import { accessoriesOfRoutes } from "../accessories/links.ts";
 import type { Activity } from "../calculations/types.ts";
 import type { Database } from "../db/database.ts";
 import { tagsOfRoutes } from "../tags/tags.ts";
@@ -105,11 +106,9 @@ interface ListedRow {
 }
 
 export async function listedRoutes(db: Database, accountId: number, rows: ListedRow[]) {
-  const tags = await tagsOfRoutes(
-    db,
-    accountId,
-    rows.map((row) => row.id),
-  );
+  const ids = rows.map((row) => row.id);
+  const tags = await tagsOfRoutes(db, accountId, ids);
+  const accessories = await accessoriesOfRoutes(db, accountId, ids);
   return rows.map((row) => ({
     id: row.id,
     nombre: row.nombre,
@@ -121,6 +120,7 @@ export async function listedRoutes(db: Database, accountId: number, rows: Listed
     desnivelPositivoMetros: row.desnivel_positivo,
     miniatura: row.miniatura === null ? null : (JSON.parse(row.miniatura) as number[]),
     etiquetas: tags.get(row.id)!,
+    accesorios: accessories.get(row.id)!,
   }));
 }
 

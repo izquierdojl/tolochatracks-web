@@ -34,6 +34,11 @@ function EntryData({ entry }: { entry: ActivityEntry }) {
   const cambios = Array.isArray(datos.cambios) ? (datos.cambios as ActivityChange[]) : [];
   const anadidas = Array.isArray(datos.anadidas) ? (datos.anadidas as string[]) : undefined;
   const quitadas = Array.isArray(datos.quitadas) ? (datos.quitadas as string[]) : undefined;
+  const anadidos = Array.isArray(datos.anadidos) ? (datos.anadidos as string[]) : undefined;
+  const quitados = Array.isArray(datos.quitados) ? (datos.quitados as string[]) : undefined;
+  const sustituidos = Array.isArray(datos.sustituidos)
+    ? (datos.sustituidos as string[])
+    : undefined;
   return (
     <div className="mt-2 space-y-1 text-sm wrap-anywhere">
       {"formato" in datos && (
@@ -47,17 +52,39 @@ function EntryData({ entry }: { entry: ActivityEntry }) {
         <p>{REJECTION_LABELS[datos.motivo] ?? datos.motivo}</p>
       )}
       {datos.espera === true && <p>Empieza la espera por demasiados intentos.</p>}
+      {typeof datos.modelo === "string" && <p>Modelo: {datos.modelo}</p>}
+      {typeof datos.fecha === "string" && (
+        <p>Fecha de retirada: {formatChangeValue("fecha", datos.fecha)}</p>
+      )}
       {cambios.map((change, index) => (
         <p key={`${change.campo}-${index}`}>{changeText(change)}</p>
       ))}
       {anadidas && <p>Añadidas: {formatChangeValue("etiquetas", anadidas)}</p>}
       {quitadas && <p>Quitadas: {formatChangeValue("etiquetas", quitadas)}</p>}
+      {anadidos && <p>Accesorios añadidos: {formatChangeValue("accesorios", anadidos)}</p>}
+      {quitados && <p>Accesorios quitados: {formatChangeValue("accesorios", quitados)}</p>}
+      {sustituidos && sustituidos.length > 0 && (
+        <p>Dejan de ser por defecto: {formatChangeValue("accesorios", sustituidos)}</p>
+      )}
       {typeof datos.antes === "string" && typeof datos.rutas === "number" && (
         <p>
           {fieldLabel("etiquetas")}: «{datos.antes}»{typeof datos.despues === "string"
             ? ` → «${datos.despues}»`
             : ""}{" "}
           · {datos.rutas} {datos.rutas === 1 ? "ruta" : "rutas"}
+        </p>
+      )}
+      {typeof datos.antes === "string" && typeof datos.accesorios === "number" && (
+        <p>
+          Tipo: «{datos.antes}»{typeof datos.despues === "string"
+            ? ` → «${datos.despues}»`
+            : ""}{" "}
+          · {datos.accesorios} {datos.accesorios === 1 ? "accesorio" : "accesorios"}
+        </p>
+      )}
+      {typeof datos.modelo === "string" && typeof datos.rutas === "number" && (
+        <p>
+          Afecta a {datos.rutas} {datos.rutas === 1 ? "ruta" : "rutas"}.
         </p>
       )}
     </div>

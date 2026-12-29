@@ -2,17 +2,30 @@
 
 const TIMEOUT_MS = 30_000;
 
+export interface ApiErrorDetail {
+  field: string;
+  message: string;
+}
+
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
   readonly fields: Record<string, string>;
+  readonly details: ApiErrorDetail[];
 
-  constructor(status: number, code: string, message: string, fields: Record<string, string> = {}) {
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    fields: Record<string, string> = {},
+    details: ApiErrorDetail[] = [],
+  ) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
     this.fields = fields;
+    this.details = details;
   }
 }
 
@@ -59,11 +72,13 @@ function failure(response: Response, body: unknown): ApiError {
   }
   const code = error?.code ?? "UNKNOWN_ERROR";
   if (ACCESS_CODES.has(code)) reportAccessError(code);
+  const details = error?.details ?? [];
   return new ApiError(
     response.status,
     code,
     error?.message ?? "El servicio no ha respondido como se esperaba",
-    Object.fromEntries((error?.details ?? []).map((d) => [d.field, d.message])),
+    Object.fromEntries(details.map((d) => [d.field, d.message])),
+    details,
   );
 }
 

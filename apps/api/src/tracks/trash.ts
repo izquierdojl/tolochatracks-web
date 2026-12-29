@@ -148,7 +148,7 @@ async function eraseRouteTexts(trx: Database, accountId: number, ids: number[]):
     .select("registro_rutas.entrada_id")
     .distinct()
     .where("registro.cuenta_id", "=", accountId)
-    .where("registro.tipo", "=", "etiqueta")
+    .where("registro.tipo", "in", ["etiqueta", "accesorio"])
     .where("registro.suceso", "=", "lote")
     .where("registro_rutas.ruta_id", "in", ids)
     .execute();

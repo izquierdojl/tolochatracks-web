@@ -7,7 +7,7 @@ Permite a cada persona encontrar y repasar las rutas de su cuenta, en lista o en
 
 ### Requirement: Listado de rutas
 
-La API SHALL devolver las rutas de la cuenta de la sesión, de la más reciente a la más antigua y por páginas de 25. De cada una SHALL indicar identificador, nombre, actividad, inicio, distancia, tiempo activo, velocidad media total, desnivel positivo, miniatura y etiquetas. SHALL NOT incluir las rutas de la papelera.
+La API SHALL devolver las rutas de la cuenta de la sesión, de la más reciente a la más antigua y por páginas de 25. De cada una SHALL indicar identificador, nombre, actividad, inicio, distancia, tiempo activo, velocidad media total, desnivel positivo, miniatura, etiquetas y accesorios. SHALL NOT incluir las rutas de la papelera.
 
 #### Scenario: Páginas
 
@@ -33,6 +33,11 @@ La API SHALL devolver las rutas de la cuenta de la sesión, de la más reciente 
 
 - **WHEN** una ruta tiene dos etiquetas y otra ninguna
 - **THEN** la primera las incluye por orden alfabético y la segunda, una lista vacía
+
+#### Scenario: Accesorios en el listado
+
+- **WHEN** una ruta tiene dos accesorios y otra ninguno
+- **THEN** la primera los incluye por orden alfabético del modelo y la segunda, una lista vacía
 
 ### Requirement: Filtros
 

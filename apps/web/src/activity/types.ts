@@ -4,6 +4,7 @@ export const ACTIVITY_TYPES = [
   "importacion",
   "ruta",
   "etiqueta",
+  "accesorio",
   "acceso",
   "cuenta",
   "descarga",

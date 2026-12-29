@@ -4,14 +4,18 @@ import type { Activity } from "../calculations/types.ts";
 
 export type ChangeValue = string | string[] | null;
 
+/** Campos cuyo valor nunca se guarda, solo que han cambiado. */
+export type HiddenChangeField = "notas" | "precio" | "descripcion";
+
 export type Change =
-  | { campo: string; antes: ChangeValue; despues: ChangeValue }
-  | { campo: "notas" };
+  | { campo: HiddenChangeField }
+  | { campo: string; antes: ChangeValue; despues: ChangeValue };
 
 export interface RouteState {
   nombre: string | null;
   actividad: Activity;
   etiquetas: string[];
+  accesorios?: { id: number; modelo: string }[];
 }
 
 const sameValue = (left: ChangeValue, right: ChangeValue): boolean => {
@@ -41,9 +45,30 @@ export function routeChanges(
   after: RouteState,
   notesChanged: boolean,
 ): Change[] {
+  const beforeAccessories = before.accesorios ?? [];
+  const afterAccessories = after.accesorios ?? [];
   const changes = compareFields(
-    { nombre: before.nombre, actividad: before.actividad, etiquetas: before.etiquetas },
-    { nombre: after.nombre, actividad: after.actividad, etiquetas: after.etiquetas },
+    {
+      nombre: before.nombre,
+      actividad: before.actividad,
+      etiquetas: before.etiquetas,
+      // Se compara por identificador: dos accesorios pueden tener el mismo modelo.
+      accesorios: beforeAccessories.map((item) => String(item.id)),
+    },
+    {
+      nombre: after.nombre,
+      actividad: after.actividad,
+      etiquetas: after.etiquetas,
+      accesorios: afterAccessories.map((item) => String(item.id)),
+    },
+  ).map((change): Change =>
+    change.campo === "accesorios" && "antes" in change
+      ? {
+          campo: "accesorios",
+          antes: beforeAccessories.map((item) => item.modelo),
+          despues: afterAccessories.map((item) => item.modelo),
+        }
+      : change,
   );
   if (notesChanged) changes.push({ campo: "notas" });
   return changes;

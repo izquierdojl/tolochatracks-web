@@ -9,6 +9,7 @@ import { Downloads } from "../components/tracks/Downloads.tsx";
 import { EditForm } from "../components/tracks/EditForm.tsx";
 import { MapSection } from "../components/tracks/MapSection.tsx";
 import { Splits } from "../components/tracks/Splits.tsx";
+import { RouteAccessoryLinks } from "../components/accessories/RouteAccessories.tsx";
 import { TagList } from "../components/tracks/TagList.tsx";
 import { LoadError, Loading, secondaryButton } from "../components/ui.tsx";
 import { ACTIVITY_ICONS, ACTIVITY_LABELS, usesPace } from "../tracks/activities.ts";
@@ -118,6 +119,7 @@ function Personal({ route }: { route: Statistics["ruta"] }) {
   return (
     <div className="mt-4 space-y-3">
       <TagList names={route.etiquetas.map((tag) => tag.nombre)} />
+      <RouteAccessoryLinks items={route.accesorios} />
       {route.notas && (
         <section aria-label="Notas">
           <p className="whitespace-pre-wrap wrap-anywhere">{route.notas}</p>

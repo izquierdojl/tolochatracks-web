@@ -51,6 +51,7 @@ describe("Editar los datos de una ruta", () => {
       notas: "Con sombra",
       actividad: "correr",
       etiquetas: [{ id: await c.tagId("Monte"), nombre: "Monte" }],
+      accesorios: [],
     });
   });
 
