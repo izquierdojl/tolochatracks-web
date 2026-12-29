@@ -1,6 +1,7 @@
 // Las consultas del historial y del detalle a la API pública.
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
+import type { RouteAccessory } from "../accessories/queries.ts";
 import { api } from "../api/client.ts";
 import type { Activity } from "./activities.ts";
 import { withParams } from "./filters.ts";
@@ -43,6 +44,7 @@ export interface ListedRoute {
   desnivelPositivoMetros: number;
   miniatura: number[] | null;
   etiquetas: Tag[];
+  accesorios: RouteAccessory[];
 }
 
 export interface Totals {
@@ -129,6 +131,7 @@ export interface Statistics {
     fin: string;
     notas: string | null;
     etiquetas: Tag[];
+    accesorios: RouteAccessory[];
   };
   resumen: {
     distanciaMetros: number;
@@ -236,9 +239,18 @@ export function useRefresh() {
   return useCallback(
     () =>
       Promise.all(
-        ["routes", "calendar", "tags", "trash", "statistics", "path", "overview", "records"].map(
-          (key) => client.invalidateQueries({ queryKey: [key] }),
-        ),
+        [
+          "routes",
+          "calendar",
+          "tags",
+          "trash",
+          "statistics",
+          "path",
+          "overview",
+          "records",
+          "accessories",
+          "accessory-types",
+        ].map((key) => client.invalidateQueries({ queryKey: [key] })),
       ),
     [client],
   );

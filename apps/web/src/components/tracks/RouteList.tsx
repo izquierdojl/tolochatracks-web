@@ -11,6 +11,7 @@ import {
   formatSpeed,
 } from "../../tracks/format.ts";
 import type { ListedRoute, useRouteList } from "../../tracks/queries.ts";
+import { RouteAccessoryTags } from "../accessories/RouteAccessories.tsx";
 import { secondaryButton } from "../ui.tsx";
 import { TagList } from "./TagList.tsx";
 import { Thumbnail } from "./Thumbnail.tsx";
@@ -54,6 +55,7 @@ function Summary({ route, timeZone }: { route: ListedRoute; timeZone: string }) 
           </span>
         </span>
         <TagList names={route.etiquetas.map((tag) => tag.nombre)} />
+        <RouteAccessoryTags items={route.accesorios} />
       </span>
     </>
   );
@@ -91,6 +93,7 @@ function Tile({ route, timeZone }: { route: ListedRoute; timeZone: string }) {
           </span>
         </span>
         <TagList names={route.etiquetas.map((tag) => tag.nombre)} />
+        <RouteAccessoryTags items={route.accesorios} />
       </span>
     </>
   );

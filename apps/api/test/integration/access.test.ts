@@ -37,7 +37,7 @@ function call(route: RouteDefinition, cookie?: string) {
 
 describe("Acceso declarado por operación", () => {
   it("Operación privada sin sesión: 401 antes de validar los datos", async () => {
-    expect(privateRoutes()).toHaveLength(35);
+    expect(privateRoutes()).toHaveLength(51);
     for (const route of privateRoutes()) {
       const res = await call(route);
 
@@ -81,7 +81,7 @@ describe("Contraseña temporal", () => {
   it("Operación antes del cambio: 403 PASSWORD_CHANGE_REQUIRED en todas las demás", async () => {
     const cookie = await t.signIn("temporal@example.org");
     const blocked = privateRoutes().filter((route) => route.access !== "session");
-    expect(blocked).toHaveLength(34);
+    expect(blocked).toHaveLength(50);
 
     for (const route of blocked) {
       const res = await call(route, cookie);

@@ -3,6 +3,8 @@ import { actorOf } from "../activity/client.ts";
 import type { Sample } from "../calculations/series.ts";
 import { DISTANCE_STEPS, TIME_STEPS } from "../calculations/splits.ts";
 import { ACTIVITIES, millis } from "../calculations/types.ts";
+import { MAX_ACCESSORIES } from "../accessories/names.ts";
+import { routeAccessories } from "../accessories/links.ts";
 import type { Database } from "../db/database.ts";
 import { withoutData } from "../db/without-data.ts";
 import { MAX_ROUTE_TAGS } from "../tags/names.ts";
@@ -18,6 +20,7 @@ import type { RouteDefinition } from "./define.ts";
 import {
   activity,
   cursor,
+  id,
   routeName,
   routeNotes,
   routeParams,
@@ -99,12 +102,23 @@ const yearCalendarQuery = z.object({
   etiqueta: tagFilter,
 });
 
+const routeAccessorySchema = z.object({
+  id: z.number().int(),
+  modelo: z.string(),
+  automatico: z.boolean(),
+});
+
 const editBody = z
   .strictObject({
     nombre: routeName.optional(),
     notas: routeNotes.optional(),
     actividad: activity,
     etiquetas: z.array(tagName).max(MAX_ROUTE_TAGS).optional(),
+    accesorios: z
+      .array(id)
+      .max(MAX_ACCESSORIES)
+      .transform((list) => [...new Set(list)])
+      .optional(),
   })
   .refine((body) => Object.values(body).some((field) => field !== undefined), {
     message: "No hay nada que cambiar",
@@ -116,6 +130,7 @@ const editResponse = z.object({
   notas: z.string().nullable(),
   actividad: z.enum(ACTIVITIES),
   etiquetas: z.array(tagView),
+  accesorios: z.array(routeAccessorySchema),
 });
 
 const value = z.number().nullable();
@@ -141,6 +156,7 @@ export const listedRoute = z.object({
     .nullable()
     .describe("Forma del recorrido: x e y alternas, de 0 a 1000"),
   etiquetas: z.array(tagView),
+  accesorios: z.array(routeAccessorySchema),
 });
 
 const listResponse = z.object({
@@ -192,6 +208,7 @@ const statisticsResponse = z.object({
     fin: z.iso.datetime(),
     notas: z.string().nullable(),
     etiquetas: z.array(tagView),
+    accesorios: z.array(routeAccessorySchema),
   }),
   resumen: z.object({
     distanciaMetros: z.number(),
@@ -234,7 +251,11 @@ const statisticsResponse = z.object({
 
 type Statistics = Awaited<ReturnType<typeof routeStatistics>>;
 
-function view(statistics: Statistics, etiquetas: z.infer<typeof tagView>[]) {
+function view(
+  statistics: Statistics,
+  etiquetas: z.infer<typeof tagView>[],
+  accesorios: z.infer<typeof routeAccessorySchema>[],
+) {
   const { route, summary, splits, metersPerMinute, series, points } = statistics;
   const located = (list: Sample[]) =>
     list.map(({ x, y, index }) => ({ x, y, lat: points[index]!.lat, lon: points[index]!.lon }));
@@ -248,6 +269,7 @@ function view(statistics: Statistics, etiquetas: z.infer<typeof tagView>[]) {
       fin: route.fin.toISOString(),
       notas: route.notas,
       etiquetas,
+      accesorios,
     },
     resumen: {
       distanciaMetros: summary.distance,
@@ -397,7 +419,11 @@ export function trackRoutes({ db, now }: { db: Database; now: () => Date }): Rou
         const config = { mode: modo, step: paso ?? DEFAULT_STEP[modo] };
         const accountId = identity.account.id;
         const statistics = await routeStatistics(db, accountId, id, config);
-        res.json(view(statistics, await routeTags(db, accountId, id)));
+        const [etiquetas, accesorios] = await Promise.all([
+          routeTags(db, accountId, id),
+          routeAccessories(db, accountId, id),
+        ]);
+        res.json(view(statistics, etiquetas, accesorios));
       },
     },
   ];

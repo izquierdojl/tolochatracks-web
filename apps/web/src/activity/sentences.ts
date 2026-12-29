@@ -1,4 +1,5 @@
 import { ACTIVITY_LABELS } from "../tracks/activities.ts";
+import { isDate, longDate } from "../tracks/dates.ts";
 import type {
   ActivityChange,
   ActivityEntry,
@@ -20,6 +21,7 @@ export const TYPE_LABELS: Record<ActivityType, string> = {
   importacion: "Importaciones",
   ruta: "Rutas",
   etiqueta: "Etiquetas",
+  accesorio: "Accesorios",
   acceso: "Accesos",
   cuenta: "Cuenta",
   descarga: "Descargas",
@@ -44,6 +46,19 @@ const PHRASES: Record<ActivityType, Record<string, string>> = {
     renombrada: "Renombrado de una etiqueta",
     unida: "Unión de etiquetas",
     eliminada: "Eliminación de una etiqueta",
+  },
+  accesorio: {
+    creado: "Creación de un accesorio",
+    editado: "Edición de un accesorio",
+    retirado: "Retirada de un accesorio",
+    reactivado: "Reactivación de un accesorio",
+    eliminado: "Eliminación de un accesorio",
+    foto: "Foto de un accesorio guardada",
+    foto_quitada: "Foto de un accesorio quitada",
+    lote: "Cambio de accesorios en una ruta",
+    tipo_renombrado: "Renombrado de un tipo de accesorio",
+    tipo_unido: "Unión de tipos de accesorio",
+    tipo_eliminado: "Eliminación de un tipo de accesorio",
   },
   acceso: {
     entrada: "Inicio de sesión",
@@ -75,6 +90,7 @@ const PLURAL_PHRASES: Partial<Record<ActivityType, Record<string, string>>> = {
     caducada: "Eliminación de varias rutas caducadas",
   },
   etiqueta: { lote: "Cambio de etiquetas en varias rutas" },
+  accesorio: { lote: "Cambio de accesorios en varias rutas" },
 };
 
 /** Una frase en español para cada suceso; si no se conoce, «Actividad». */
@@ -110,12 +126,26 @@ const FIELD_LABELS: Record<string, string> = {
   rol: "Rol",
   zonaHoraria: "Zona horaria",
   vistaRutas: "Vista por defecto",
+  modelo: "Modelo",
+  tipo: "Tipo",
+  actividades: "Actividades",
+  adquirido: "Fecha de adquisición",
+  precio: "Precio",
+  descripcion: "Descripción",
+  accesorios: "Accesorios",
 };
 
 export const fieldLabel = (campo: string): string => FIELD_LABELS[campo] ?? campo;
 
 export function formatChangeValue(campo: string, value: ChangeValue | undefined): string {
   if (value === null || value === undefined) return "—";
+  if (campo === "actividades") {
+    const list = Array.isArray(value) ? value : [value];
+    if (!list.length) return "ninguna";
+    return list
+      .map((item) => ACTIVITY_LABELS[item as keyof typeof ACTIVITY_LABELS] ?? item)
+      .join(", ");
+  }
   if (Array.isArray(value)) return value.length ? value.join(", ") : "ninguna";
   if (campo === "rol") {
     return value === "administrador" ? "Administrador" : value === "persona" ? "Persona" : value;
@@ -126,6 +156,7 @@ export function formatChangeValue(campo: string, value: ChangeValue | undefined)
   if (campo === "actividad" && value in ACTIVITY_LABELS) {
     return ACTIVITY_LABELS[value as keyof typeof ACTIVITY_LABELS];
   }
+  if ((campo === "fecha" || campo === "adquirido") && isDate(value)) return longDate(value);
   return value === "" ? "—" : value;
 }
 
@@ -137,5 +168,7 @@ export function routeTitle(route: ActivityRoute): string {
 
 export function changeText(change: ActivityChange): string {
   if (change.campo === "notas") return "Notas cambiadas";
+  if (change.campo === "precio") return "Precio cambiado";
+  if (change.campo === "descripcion") return "Descripción cambiada";
   return `${fieldLabel(change.campo)}: ${formatChangeValue(change.campo, change.antes)} → ${formatChangeValue(change.campo, change.despues)}`;
 }

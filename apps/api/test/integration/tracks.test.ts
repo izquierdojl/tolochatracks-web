@@ -30,6 +30,7 @@ describe("Consulta de las cifras", () => {
       nombre: null,
       notas: null,
       etiquetas: [],
+      accesorios: [],
       actividad: "correr",
       origen: "json",
       inicio: "2026-05-01T08:00:00.000Z",

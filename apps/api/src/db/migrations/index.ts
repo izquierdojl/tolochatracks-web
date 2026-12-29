@@ -14,6 +14,11 @@ import { anadirVistaRutas } from "./0012_anadir_vista_rutas.ts";
 import { crearAvatares } from "./0013_crear_avatares.ts";
 import { crearRegistro } from "./0014_crear_registro.ts";
 import { crearRegistroRutas } from "./0015_crear_registro_rutas.ts";
+import { crearTiposAccesorio } from "./0016_crear_tipos_accesorio.ts";
+import { crearAccesorios } from "./0017_crear_accesorios.ts";
+import { crearAccesoriosActividades } from "./0018_crear_accesorios_actividades.ts";
+import { crearAccesoriosFotos } from "./0019_crear_accesorios_fotos.ts";
+import { crearRutasAccesorios } from "./0020_crear_rutas_accesorios.ts";
 
 /**
  * Registro de migraciones, aplicadas por orden alfabético de su nombre.
@@ -35,4 +40,9 @@ export const migrations: Record<string, Migration> = {
   "0013_crear_avatares": crearAvatares,
   "0014_crear_registro": crearRegistro,
   "0015_crear_registro_rutas": crearRegistroRutas,
+  "0016_crear_tipos_accesorio": crearTiposAccesorio,
+  "0017_crear_accesorios": crearAccesorios,
+  "0018_crear_accesorios_actividades": crearAccesoriosActividades,
+  "0019_crear_accesorios_fotos": crearAccesoriosFotos,
+  "0020_crear_rutas_accesorios": crearRutasAccesorios,
 };

@@ -5,6 +5,9 @@ import { RequireSession } from "./auth/RequireSession.tsx";
 import { SessionWatcher } from "./auth/SessionWatcher.tsx";
 import { Layout } from "./components/Layout.tsx";
 import { Loading } from "./components/ui.tsx";
+import { AccessoriesPage } from "./pages/AccessoriesPage.tsx";
+import { AccessoryPage } from "./pages/AccessoryPage.tsx";
+import { AccessoryTypesPage } from "./pages/AccessoryTypesPage.tsx";
 import { AccountsPage } from "./pages/AccountsPage.tsx";
 import { ActivityPage } from "./pages/ActivityPage.tsx";
 import { ChangePasswordPage } from "./pages/ChangePasswordPage.tsx";
@@ -41,6 +44,10 @@ export function App() {
             <Route path="/configuracion" element={<SettingsPage />} />
             <Route path="/importar" element={<ImportPage />} />
             <Route path="/rutas" element={<TracksPage />} />
+            <Route path="/accesorios" element={<AccessoriesPage />} />
+            <Route path="/accesorios/nuevo" element={<AccessoryPage />} />
+            <Route path="/accesorios/tipos" element={<AccessoryTypesPage />} />
+            <Route path="/accesorios/:id" element={<AccessoryPage />} />
             <Route path="/etiquetas" element={<TagsPage />} />
             <Route path="/papelera" element={<TrashPage />} />
             <Route

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { changeText, sentence } from "../../src/activity/sentences.ts";
+import {
+  changeText,
+  formatChangeValue,
+  sentence,
+} from "../../src/activity/sentences.ts";
 
 const EVENTS: [string, string][] = [
   ["importacion", "importar"],
@@ -15,6 +19,17 @@ const EVENTS: [string, string][] = [
   ["etiqueta", "renombrada"],
   ["etiqueta", "unida"],
   ["etiqueta", "eliminada"],
+  ["accesorio", "creado"],
+  ["accesorio", "editado"],
+  ["accesorio", "retirado"],
+  ["accesorio", "reactivado"],
+  ["accesorio", "eliminado"],
+  ["accesorio", "foto"],
+  ["accesorio", "foto_quitada"],
+  ["accesorio", "lote"],
+  ["accesorio", "tipo_renombrado"],
+  ["accesorio", "tipo_unido"],
+  ["accesorio", "tipo_eliminado"],
   ["acceso", "entrada"],
   ["acceso", "salida"],
   ["acceso", "rechazado"],
@@ -49,12 +64,42 @@ describe("Frases del registro", () => {
     ["ruta", "restaurada", "Restauración de una ruta", "Restauración de varias rutas"],
     ["ruta", "caducada", "Eliminación de una ruta caducada", "Eliminación de varias rutas caducadas"],
     ["etiqueta", "lote", "Cambio de etiquetas en una ruta", "Cambio de etiquetas en varias rutas"],
+    ["accesorio", "lote", "Cambio de accesorios en una ruta", "Cambio de accesorios en varias rutas"],
   ] as const)("Singular y plural de %s/%s", (tipo, suceso, one, many) => {
     expect(sentence({ tipo, suceso, numeroRutas: 1 })).toBe(one);
     expect(sentence({ tipo, suceso, numeroRutas: 40 })).toBe(many);
   });
 
-  it("Cambio de notas: dice que cambiaron sin mostrar valores", () => {
+  it("Cambio de notas, precio o descripción: dice que cambiaron sin mostrar valores", () => {
     expect(changeText({ campo: "notas" })).toBe("Notas cambiadas");
+    expect(changeText({ campo: "precio" })).toBe("Precio cambiado");
+    expect(changeText({ campo: "descripcion" })).toBe("Descripción cambiada");
+  });
+
+  it("Retirada de un accesorio: la frase usa «Retirada»", () => {
+    expect(sentence({ tipo: "accesorio", suceso: "retirado", numeroRutas: 1 })).toBe(
+      "Retirada de un accesorio",
+    );
+  });
+
+  it("Actividades y fechas en el registro: etiquetas de actividad y formato de la web", () => {
+    expect(
+      changeText({
+        campo: "actividades",
+        antes: ["caminar"],
+        despues: ["correr", "senderismo"],
+      }),
+    ).toBe("Actividades: Caminar → Correr, Senderismo");
+    expect(changeText({ campo: "actividades", antes: [], despues: [] })).toBe(
+      "Actividades: ninguna → ninguna",
+    );
+    expect(
+      changeText({
+        campo: "adquirido",
+        antes: "2026-04-30",
+        despues: "2026-05-01",
+      }),
+    ).toBe("Fecha de adquisición: 30 de abril de 2026 → 1 de mayo de 2026");
+    expect(formatChangeValue("fecha", "2026-05-01")).toBe("1 de mayo de 2026");
   });
 });

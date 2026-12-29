@@ -230,6 +230,18 @@ async function main() {
     body: JSON.stringify({ actual: temporary, nueva: passwords.chosen }),
   });
   assert.equal(changed.status, 204);
+  const accessoryResponse = await send(first.url, passwords.chosen, "/accesorios", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      modelo: "Zapatillas ficticias",
+      precioCentimos: 12000,
+      adquirido: "2026-01-01",
+      actividades: ["correr"],
+    }),
+  });
+  assert.equal(accessoryResponse.status, 201);
+  const accessory = (await accessoryResponse.json()) as { id: number };
   const original = fictitiousRoute();
   const imported = await send(first.url, passwords.chosen, "/importaciones", {
     method: "POST",
@@ -247,6 +259,28 @@ async function main() {
   };
   const files = storedFiles(first.env);
   assert.ok(files.split("\n").length > 2, "El original debía ocupar varias partes");
+
+  step("La ruta recibe el accesorio por defecto y suma en sus cifras");
+  const importedDetail = (await statistics(first.url)) as {
+    ruta: { accesorios: { id: number; automatico: boolean }[] };
+    resumen: { distanciaMetros: number };
+  };
+  assert.deepEqual(
+    importedDetail.ruta.accesorios.map(({ id, automatico }) => ({ id, automatico })),
+    [{ id: accessory.id, automatico: true }],
+  );
+  const accessoryDetail = await send(
+    first.url,
+    passwords.chosen,
+    `/accesorios/${accessory.id}`,
+  );
+  assert.equal(accessoryDetail.status, 200);
+  const usage = (await accessoryDetail.json()) as {
+    uso: { salidas: number; distanciaMetros: number; costePorSalidaCentimos: number };
+  };
+  assert.equal(usage.uso.salidas, 1);
+  assert.equal(usage.uso.distanciaMetros, importedDetail.resumen.distanciaMetros);
+  assert.equal(usage.uso.costePorSalidaCentimos, 12000);
 
   step("El registro muestra la importación");
   const registry = await send(first.url, passwords.chosen, "/registro?tipo=importacion");
@@ -337,6 +371,12 @@ async function main() {
   assert.deepEqual(await statistics(second.url), figures);
   assert.equal(storedFiles(second.env), files);
   assert.deepEqual(await personal(second.url), chosenSettings);
+  const accessories = async (url: string) => {
+    const response = await send(url, passwords.chosen, "/accesorios");
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  assert.deepEqual(await accessories(second.url), await accessories(first.url));
 
   step("Parada con una petición en curso");
   const container = compose(first.env, "ps", "-q", "app");

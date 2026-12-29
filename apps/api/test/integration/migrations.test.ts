@@ -199,15 +199,16 @@ describe("Migraciones reversibles", () => {
       new URL("../../../../docs/instalacion.md", import.meta.url),
       "utf8",
     );
-    expect(Object.keys(realMigrations)).toHaveLength(15);
+    expect(Object.keys(realMigrations)).toHaveLength(20);
     const steps: [string, string][] = [
-      ["registro de actividad** hay que ejecutar el comando de reversión", "dos veces"],
-      ["configuración y las tarjetas** hay que ejecutarlo", "cuatro veces"],
-      ["panel de estadísticas** hay que ejecutarlo", "cuatro veces"],
-      ["edición y la papelera** hay que ejecutarlo", "nueve veces"],
-      ["historial** hay que ejecutarlo", "diez veces"],
-      ["importación de rutas** hay que ejecutarlo", "trece veces"],
-      ["la 0.1.0** hay que ejecutarlo", "quince veces"],
+      ["accesorios** hay que ejecutar el comando de reversión", "cinco veces"],
+      ["registro de actividad** hay que ejecutarlo", "siete veces"],
+      ["configuración y las tarjetas** hay que ejecutarlo", "nueve veces"],
+      ["panel de estadísticas** hay que ejecutarlo", "nueve veces"],
+      ["edición y la papelera** hay que ejecutarlo", "catorce veces"],
+      ["historial** hay que ejecutarlo", "quince veces"],
+      ["importación de rutas** hay que ejecutarlo", "dieciocho veces"],
+      ["la 0.1.0** hay que ejecutarlo", "veinte veces"],
     ];
     for (const [start, count] of steps) {
       const at = guide.indexOf(start);
@@ -262,6 +263,11 @@ describe("Migraciones de cuentas, sesiones y rutas", () => {
         "avatares",
         "registro",
         "registro_rutas",
+        "tipos_accesorio",
+        "accesorios",
+        "accesorios_actividades",
+        "accesorios_fotos",
+        "rutas_accesorios",
       ]),
     );
 
@@ -365,6 +371,68 @@ describe("Migraciones de cuentas, sesiones y rutas", () => {
     expect((await sql`SELECT * FROM registro`.execute(db)).rows).toEqual([]);
     expect((await sql`SELECT * FROM registro_rutas`.execute(db)).rows).toEqual([]);
     expect((await sql<object>`SELECT * FROM rutas`.execute(db)).rows).toEqual(routes);
+  });
+
+  it("Los accesorios se crean y se quitan sin tocar las rutas guardadas, y borran en cascada", async () => {
+    const { logger } = memoryLogger();
+    const accessories = upTo((name) => name <= "0020_crear_rutas_accesorios");
+    await migrateToLatest(db, accessories, logger);
+    await storeRoute();
+    const routes = async () => (await sql<object>`SELECT * FROM rutas`.execute(db)).rows;
+    const stored = await routes();
+
+    await sql`INSERT INTO tipos_accesorio (cuenta_id, nombre) VALUES (1, 'Zapatillas')`.execute(db);
+    await sql`INSERT INTO accesorios (cuenta_id, tipo_id, modelo, precio_centimos, adquirido, creado_en)
+      VALUES (1, 1, 'Ficticia', 12000, '2026-01-01', NOW(3))`.execute(db);
+    await sql`INSERT INTO accesorios_actividades (accesorio_id, actividad) VALUES (1, 'correr')`.execute(db);
+    await sql`INSERT INTO accesorios_fotos (accesorio_id, datos, guardada_en)
+      VALUES (1, 'foto', NOW(3))`.execute(db);
+    await sql`INSERT INTO rutas_accesorios (ruta_id, accesorio_id, automatico) VALUES (1, 1, 1)`.execute(db);
+    const withAccessories = await schema();
+
+    // Ida y vuelta de las cinco migraciones: se pierden los accesorios y las rutas siguen.
+    for (let i = 0; i < 5; i++) await revertLast(db, accessories);
+    expect(await routes()).toEqual(stored);
+    await migrateToLatest(db, accessories, logger);
+    expect(await schema()).toEqual(withAccessories);
+    expect(await routes()).toEqual(stored);
+
+    await sql`INSERT INTO tipos_accesorio (cuenta_id, nombre) VALUES (1, 'Zapatillas')`.execute(db);
+    await sql`INSERT INTO accesorios (cuenta_id, tipo_id, modelo, precio_centimos, adquirido, creado_en)
+      VALUES (1, 1, 'Ficticia', 12000, '2026-01-01', NOW(3))`.execute(db);
+    await sql`INSERT INTO accesorios_actividades (accesorio_id, actividad) VALUES (1, 'correr')`.execute(db);
+    await sql`INSERT INTO accesorios_fotos (accesorio_id, datos, guardada_en)
+      VALUES (1, 'foto', NOW(3))`.execute(db);
+    await sql`INSERT INTO rutas_accesorios (ruta_id, accesorio_id, automatico) VALUES (1, 1, 1)`.execute(db);
+
+    // Al borrar el tipo, el accesorio queda sin tipo; al borrar el accesorio, se va lo suyo.
+    await sql`DELETE FROM tipos_accesorio WHERE id = 1`.execute(db);
+    expect((await sql`SELECT tipo_id FROM accesorios WHERE id = 1`.execute(db)).rows).toEqual([
+      { tipo_id: null },
+    ]);
+    await sql`DELETE FROM accesorios WHERE id = 1`.execute(db);
+    expect((await sql`SELECT * FROM accesorios_fotos`.execute(db)).rows).toEqual([]);
+    expect((await sql`SELECT * FROM rutas_accesorios`.execute(db)).rows).toEqual([]);
+    expect(await routes()).toEqual(stored);
+
+    // Al borrar la cuenta se borran también sus accesorios y asociaciones.
+    await sql`INSERT INTO tipos_accesorio (cuenta_id, nombre) VALUES (1, 'Bastones')`.execute(db);
+    await sql`INSERT INTO accesorios (cuenta_id, tipo_id, modelo, precio_centimos, adquirido, creado_en)
+      VALUES (1, 2, 'Ficticios', 5000, '2026-01-01', NOW(3))`.execute(db);
+    await sql`INSERT INTO accesorios_actividades (accesorio_id, actividad) VALUES (2, 'senderismo')`.execute(db);
+    await sql`INSERT INTO accesorios_fotos (accesorio_id, datos, guardada_en)
+      VALUES (2, 'foto', NOW(3))`.execute(db);
+    await sql`INSERT INTO rutas_accesorios (ruta_id, accesorio_id, automatico) VALUES (1, 2, 0)`.execute(db);
+    await sql`DELETE FROM cuentas WHERE id = 1`.execute(db);
+    for (const table of [
+      "tipos_accesorio",
+      "accesorios",
+      "accesorios_actividades",
+      "accesorios_fotos",
+      "rutas_accesorios",
+    ]) {
+      expect((await sql`SELECT * FROM ${sql.table(table)}`.execute(db)).rows).toEqual([]);
+    }
   });
 
   it("La clave de las etiquetas iguala mayúsculas y distingue acentos", async () => {

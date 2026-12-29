@@ -6,6 +6,7 @@ import { findSession } from "./auth/sessions.ts";
 import type { Database } from "./db/database.ts";
 import { errorHandler, notFound } from "./errors.ts";
 import type { Logger } from "./logger.ts";
+import { accessoryRoutes } from "./routes/accessories.ts";
 import { accountRoutes } from "./routes/account.ts";
 import { accountsRoutes } from "./routes/accounts.ts";
 import { activityRoutes } from "./routes/activity.ts";
@@ -65,6 +66,7 @@ export function createApp(options: AppOptions): Express {
     ...overviewRoutes({ db, now }),
     ...downloadRoutes({ db, now, background }),
     ...tagRoutesDefinitions({ db, now }),
+    ...accessoryRoutes({ db, now }),
     ...trashRoutes({ db, now }),
     ...activityRoutes({ db, now }),
     ...(options.extraRoutes ?? []),

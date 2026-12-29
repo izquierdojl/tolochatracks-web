@@ -5,7 +5,7 @@ Seguimiento de lo que queda por hacer y de las decisiones que lo condicionan. Ac
 - **Las specs mandan:** lo ya construido se describe en `openspec/specs/`, no aquí.
 - **Decisiones de producto iniciales:** están completas en la [propuesta de `base-proyecto-y-ci`](../openspec/changes/archive/2026-12-27-base-proyecto-y-ci/proposal.md). Aquí solo se resumen.
 
-Última revisión: 28/12/2026.
+Última revisión: 29/12/2026.
 
 ## Cambios planeados
 
@@ -20,6 +20,7 @@ Seguimiento de lo que queda por hacer y de las decisiones que lo condicionan. Ac
 | 7 | `configuracion-y-tarjetas` | Vista de tarjetas, vista por defecto, menú de usuario, «Configuración» y avatar | Archivado el 27/12/2026 |
 | 8 | `registro-actividad` | Registro por cuenta de importaciones, rutas, etiquetas, accesos, cuenta y descargas | Archivado el 28/12/2026 |
 | 9 | `alinear-flujo-publicacion` | CI con resultado único, publicación tras superar la CI y fusión automática de npm | Archivado el 28/12/2026 |
+| 10 | `accesorios` | Equipamiento asociado a rutas, con uso y coste, y fotos | Archivado el 29/12/2026 |
 
 ### 2. `cuentas-y-acceso`
 
@@ -100,6 +101,17 @@ Archivado el 28/12/2026. Las specs vigentes describen lo construido; la propuest
 - [x] Las actualizaciones menores y de parche de npm se fusionan solas en `dev` tras superar calidad, MariaDB y navegador.
 - [ ] Comprobar la fusión automática con el primer PR agrupado de npm de Dependabot.
 
+### 10. `accesorios`
+
+Archivado el 29/12/2026. Las specs vigentes describen lo construido; la propuesta y sus decisiones están en [`openspec/changes/archive/2026-12-29-accesorios`](../openspec/changes/archive/2026-12-29-accesorios/proposal.md).
+
+- [x] Tipos de accesorio gestionados por la cuenta, y accesorios con modelo, precio, fecha de adquisición, actividades por defecto y foto.
+- [x] Asignación automática al importar y al crear rutas, y «Añadir a rutas anteriores».
+- [x] Retirar y reactivar, y eliminar sin perder el historial de las rutas.
+- [x] Cifras de uso y coste: salidas, kilómetros, tiempo activo, coste por salida y coste por kilómetro.
+- [x] Foto desde una web, por pegado o por archivo, guardada en la cuenta.
+- [x] La API queda preparada para la app Android; la app no se ha tocado.
+
 ## Mejoras técnicas pendientes
 
 Proceden de la verificación de `base-proyecto-y-ci`. Ninguna es crítica.
@@ -142,9 +154,12 @@ Proceden de la verificación de `base-proyecto-y-ci`. Ninguna es crítica.
 | 28/12/2026 | Las entradas de accesos y cierres se escriben después de responder, también si el cliente corta antes. Una parada espera a lo pendiente hasta 9 segundos. |
 | 28/12/2026 | Las actualizaciones menores y de parche de npm se fusionan solas en `dev`. Las mayores y las de GitHub Actions, Docker y MariaDB se revisan a mano. |
 | 28/12/2026 | `main` exige solo `ci-ok`, también a los administradores. |
+| 29/12/2026 | Los accesorios se muestran con su fecha de adquisición, no con los días de uso ni la antigüedad: casi siempre los días de uso coincidían con las salidas. |
+| 29/12/2026 | Reemplazar una ruta conserva sus accesorios sin ajustarlos. |
+| 29/12/2026 | Los tests de integración se ejecutan en paralelo, salvo los de la lista `SERIAL`. Los ajustes pequeños ejecutan solo los tests afectados; la batería completa se ejecuta antes de archivar. |
 
 ## Fuera de la primera versión
 
-La app Android ya envía rutas a la API desde su versión 0.14.0. Quedan fuera las carpetas vigiladas, los tokens de API y otras formas nuevas de importar, las rutas compartidas, el alta manual, el planificador, el mapa con todas las rutas, las fotos, el equipamiento y los formatos FIT, TCX y KML.
+La app Android ya envía rutas a la API desde su versión 0.14.0. Quedan fuera las carpetas vigiladas, los tokens de API y otras formas nuevas de importar, las rutas compartidas, el alta manual, el planificador, el mapa con todas las rutas, las fotos de las rutas y los formatos FIT, TCX y KML.
 
 El mapa con todas las rutas es el candidato natural tras `panel-estadisticas`.

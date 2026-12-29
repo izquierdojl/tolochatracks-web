@@ -14,6 +14,7 @@ import {
 } from "../import/queue.ts";
 import { ACTIVITY_LABELS } from "../tracks/activities.ts";
 import { formatDateTime, formatDistance, formatDuration } from "../tracks/format.ts";
+import { useRefresh } from "../tracks/queries.ts";
 
 const UPLOAD_TIMEOUT_MS = 5 * 60_000;
 
@@ -169,12 +170,18 @@ export function ImportPage() {
   const items = useSyncExternalStore(queue.subscribe, queue.snapshot);
   const [tooMany, setTooMany] = useState(false);
   const busy = isBusy(items);
+  const refresh = useRefresh();
 
   // Al salir de la página no se envían los pendientes.
   useEffect(() => {
     queue.start();
     return () => queue.stop();
   }, [queue]);
+
+  // Las cifras de los accesorios y del historial cambian al importar.
+  useEffect(() => {
+    if (!busy && items.some((item) => item.results.length > 0)) void refresh();
+  }, [busy, items, refresh]);
 
   useEffect(() => {
     if (!busy) return;
