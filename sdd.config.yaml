@@ -1,7 +1,7 @@
 # Configuración SDD. Tras cambiar algo aquí, ejecutad: sdd sync <proyecto>
 
 openspec:
-  version: "2.4.2"   # versión probada con esta plantilla
+  version: "latest"  # versión probada con esta plantilla
   language: Spanish  # idioma de los documentos ("" = sin fijar)
   telemetry: false
 
